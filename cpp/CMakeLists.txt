@@ -29,11 +29,15 @@ endif()
 
 add_library(facile_core
   core/src/version.cpp
+  core/src/controller.cpp
 )
 target_include_directories(facile_core
   PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/core/include
 )
+
+find_package(Threads REQUIRED)
+target_link_libraries(facile_core PUBLIC Threads::Threads)
 
 add_executable(facile_app
   app/src/main.cpp
@@ -47,4 +51,10 @@ if(FACILE_BUILD_TESTS)
   )
   target_link_libraries(facile_core_tests PRIVATE facile_core)
   add_test(NAME core_version COMMAND facile_core_tests)
+
+  add_executable(facile_controller_tests
+    tests/controller_test.cpp
+  )
+  target_link_libraries(facile_controller_tests PRIVATE facile_core)
+  add_test(NAME controller COMMAND facile_controller_tests)
 endif()

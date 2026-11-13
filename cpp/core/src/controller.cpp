@@ -1,0 +1,79 @@
+#include "facile/core/controller.hpp"
+
+#include <algorithm>
+
+namespace facile::core {
+
+std::size_t Controller::resolve_workers(std::size_t requested) {
+  if (requested > 0) return requested;
+  auto hc = std::thread::hardware_concurrency();
+  if (hc <= 1) return 1;
+  return static_cast<std::size_t>(hc - 1);
+}
+
+Controller::Controller(Config config)
+    : config_(config), pool_(resolve_workers(config.worker_threads)) {}
+
+Controller::~Controller() { stop(); }
+
+void Controller::start(TickFn tick_fn) {
+  bool expected = false;
+  if (!running_.compare_exchange_strong(expected, true)) {
+    return; // already running
+  }
+  stop_requested_.store(false, std::memory_order_release);
+  controller_thread_ = std::thread([this, fn = std::move(tick_fn)]() mutable { loop(std::move(fn)); });
+}
+
+void Controller::stop() {
+  stop_requested_.store(true, std::memory_order_release);
+  if (controller_thread_.joinable()) {
+    controller_thread_.join();
+  }
+  running_.store(false, std::memory_order_release);
+  pool_.stop();
+}
+
+void Controller::loop(TickFn tick_fn) {
+  using clock = std::chrono::steady_clock;
+  auto next = clock::now();
+  while (!stop_requested_.load(std::memory_order_acquire)) {
+    if (config_.max_ticks > 0 && tick_.load(std::memory_order_relaxed) >= config_.max_ticks) {
+      break;
+    }
+    const auto now = clock::now();
+    if (now < next) {
+      std::this_thread::sleep_until(std::min(next, now + std::chrono::milliseconds(5)));
+      if (stop_requested_.load(std::memory_order_acquire)) break;
+      continue;
+    }
+
+    const auto idx = tick_.fetch_add(1, std::memory_order_acq_rel);
+    if (tick_fn) {
+      tick_fn(idx, *this);
+    }
+    {
+      std::lock_guard<std::mutex> lock(stats_mu_);
+      stats_ticks_++;
+    }
+
+    next += config_.tick_interval;
+    // Prevent spiral of death if we fall far behind.
+    if (clock::now() > next + config_.tick_interval * 5) {
+      next = clock::now();
+    }
+  }
+  running_.store(false, std::memory_order_release);
+}
+
+Controller::Stats Controller::stats() const {
+  Stats s;
+  {
+    std::lock_guard<std::mutex> lock(stats_mu_);
+    s.ticks_executed = stats_ticks_;
+  }
+  s.jobs_submitted = stats_jobs_.load(std::memory_order_relaxed);
+  return s;
+}
+
+} // namespace facile::core

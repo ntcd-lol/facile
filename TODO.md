@@ -15,12 +15,12 @@
 ## 1. Immediate bootstrap (critical)
 
 - [x] Create dynamic loop for rewrite tracking (`/loop` command session). *(process)*
-- [ ] **Commit this plan** and any initial scaffolding as a critical checkpoint.
-- [ ] Create C++ workspace scaffold:
-  - [ ] `cpp/CMakeLists.txt` (or `facile_cpp/`) with C++20/23 baseline, compiler warnings, sanitizers options, and presets (`CMakePresets.json`).
-  - [ ] Directory layout mirroring Horizon layers where sensible: `core/`, `world/`, `protocol/`, `assets/`, `client/`, `server/`, `platform/`, `tools/`.
+- [x] **Commit this plan** and any initial scaffolding as a critical checkpoint. *(commit `d2263a0e7b`)*
+- [x] Create C++ workspace scaffold:
+  - [x] `cpp/CMakeLists.txt` with C++20 baseline, compiler warnings, sanitizers option, and presets (`CMakePresets.json`).
+  - [x] Initial directory layout started: `cpp/core/`, `cpp/app/`, `cpp/tests/` (more layers to be added: `world/`, `protocol/`, `server/`, `client/`, `platform/`, etc.).
   - [ ] Third-party strategy: vendored/fetch (fmt, spdlog, glm, EnTT or custom ECS, asio or networking lib, etc.) pinned and audited; document licenses in `THIRD_PARTY_NOTICES.md` updates when added.
-  - [ ] Minimal "hello world" executable + unit test target to prove toolchain.
+  - [x] Minimal "hello world" executable + unit test target to prove toolchain (MSVC/VS2022 build verified locally).
 - [ ] Establish coding standards: `.clang-format`, `.clang-tidy`, naming conventions, error-handling policy (exceptions vs `expected`), and module ownership docs.
 - [ ] CI/build scripts for C++ targets (Windows/Linux/macOS as applicable) without breaking existing Rust workflows.
 
@@ -30,11 +30,10 @@
 
 **Target: full multithreading with one controller core**
 
-- [ ] **Controller core (orchestrator):** A dedicated control thread/core responsible for:
-  - Frame/tick scheduling and phase barriers (simulation tick vs render extraction).
-  - Job graph dispatch, priority queues, and backpressure.
-  - Cross-subsystem coordination (world <-> render <-> audio <-> network/local link).
-  - Budgeting and telemetry hooks (tick time, stall detection).
+- [x] **Controller core (orchestrator) prototype:** Dedicated controller thread with tick scheduling and worker-pool dispatch implemented in `cpp/core` (`Controller`, `JobQueue`, `WorkerPool`) as a bootstrap for "one core acting as a controller".
+  - [x] Frame/tick scheduling loop (fixed interval, max ticks support) and basic stats.
+  - [x] Background job dispatch to worker threads from controller ticks.
+  - [ ] Phase barriers (simulation tick vs render extraction), priority queues/backpressure, cross-subsystem coordination, and budgeting/telemetry hooks.
 - [ ] **Thread roles (single-player integrated):**
   - [ ] Controller/orchestrator thread.
   - [ ] Simulation/server tick thread(s): authoritative game logic, entity/block ticks, level management (Overworld/Nether/End) with safe level swapping/parking semantics.
@@ -89,9 +88,9 @@
 
 ## 7. Near-term execution queue (next iterations)
 
-1. Commit TODO + architecture plan doc.
-2. Add `cpp/` scaffold (CMake, core lib, app stub, tests, clang-format/tidy).
-3. Implement controller/job-system prototype and thread model proof-of-concept (no gameplay yet).
+1. ~~Commit TODO + architecture plan doc.~~ ✅
+2. ~~Add `cpp/` scaffold (CMake, core lib, app stub, tests, clang-format/tidy).~~ ✅ (clang-tidy config pending)
+3. ~~Implement controller/job-system prototype and thread model proof-of-concept (no gameplay yet).~~ ✅ (bootstrap in `cpp/core`)
 4. Port `horizon-core`-equivalent primitives (math/random/pos/nbt) with unit tests.
 5. Define interop boundary for parity data/oracles.
 
