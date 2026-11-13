@@ -1,0 +1,50 @@
+cmake_minimum_required(VERSION 3.20)
+project(facile VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+option(FACILE_WARNINGS_AS_ERRORS "Treat warnings as errors" OFF)
+option(FACILE_BUILD_TESTS "Build tests" ON)
+option(FACILE_SANITIZERS "Enable address/undefined sanitizers in Debug (where supported)" OFF)
+
+if(MSVC)
+  add_compile_options(/W4 /permissive-)
+  if(FACILE_WARNINGS_AS_ERRORS)
+    add_compile_options(/WX)
+  endif()
+else()
+  add_compile_options(-Wall -Wextra -Wpedantic)
+  if(FACILE_WARNINGS_AS_ERRORS)
+    add_compile_options(-Werror)
+  endif()
+endif()
+
+if(FACILE_SANITIZERS AND NOT MSVC)
+  add_compile_options($<$<CONFIG:Debug>:-fsanitize=address,undefined -fno-omit-frame-pointer>)
+  add_link_options($<$<CONFIG:Debug>:-fsanitize=address,undefined>)
+endif()
+
+add_library(facile_core
+  core/src/version.cpp
+)
+target_include_directories(facile_core
+  PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/include
+)
+
+add_executable(facile_app
+  app/src/main.cpp
+)
+target_link_libraries(facile_app PRIVATE facile_core)
+
+include(CTest)
+if(FACILE_BUILD_TESTS)
+  add_executable(facile_core_tests
+    tests/core_version_test.cpp
+  )
+  target_link_libraries(facile_core_tests PRIVATE facile_core)
+  add_test(NAME core_version COMMAND facile_core_tests)
+endif()

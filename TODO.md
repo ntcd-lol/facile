@@ -1,0 +1,99 @@
+# Facile (Horizon → C++) Rewrite - Master TODO
+
+> **Project:** Facile — Minecraft Java Edition 26.3 reimplementation in **C++** (based on [Horizon](README.md), a Rust rewrite).  
+> **Goal:** Progressive, verifiable rewrite from Rust to modern C++ with **full multithreading in single-player** (controller-core architecture), strong **memory safety**, and developer/player **convenience**.  
+> **Status:** Planning / bootstrap phase. This TODO is the living source of truth for the rewrite.
+
+## 0. Guiding principles
+
+- [ ] **Parity-first where it matters:** Vanilla 26.3 behavior is the spec for gameplay/network/save compatibility (see `CONTRIBUTING.md`, parity harnesses). Performance/internal architecture may differ if player-observable behavior remains compatible.
+- [ ] **Memory safety by construction:** Prefer RAII, value types, `std::unique_ptr`/`std::shared_ptr` only where ownership requires it, `std::span`/string views for non-owning access, bounds-checked access in debug paths, sanitizers (ASan/UBSan/TSan) in CI, and no raw owning pointers.
+- [ ] **Convenience:** Clear module boundaries, reproducible builds (CMake presets), fast incremental dev workflow, good diagnostics/logging, and documented run/test commands.
+- [ ] **Incremental migration:** Do not big-bang replace Horizon. Stand up `facile_cpp/` (or equivalent) alongside Rust, port subsystems in dependency order, and validate with existing parity oracles/harnesses where possible.
+- [ ] **Thread safety explicit:** Document ownership, synchronization primitives, and data-flow between threads for every shared structure; avoid data races by design (message passing / job graphs preferred over ad-hoc locking).
+
+## 1. Immediate bootstrap (critical)
+
+- [x] Create dynamic loop for rewrite tracking (`/loop` command session). *(process)*
+- [ ] **Commit this plan** and any initial scaffolding as a critical checkpoint.
+- [ ] Create C++ workspace scaffold:
+  - [ ] `cpp/CMakeLists.txt` (or `facile_cpp/`) with C++20/23 baseline, compiler warnings, sanitizers options, and presets (`CMakePresets.json`).
+  - [ ] Directory layout mirroring Horizon layers where sensible: `core/`, `world/`, `protocol/`, `assets/`, `client/`, `server/`, `platform/`, `tools/`.
+  - [ ] Third-party strategy: vendored/fetch (fmt, spdlog, glm, EnTT or custom ECS, asio or networking lib, etc.) pinned and audited; document licenses in `THIRD_PARTY_NOTICES.md` updates when added.
+  - [ ] Minimal "hello world" executable + unit test target to prove toolchain.
+- [ ] Establish coding standards: `.clang-format`, `.clang-tidy`, naming conventions, error-handling policy (exceptions vs `expected`), and module ownership docs.
+- [ ] CI/build scripts for C++ targets (Windows/Linux/macOS as applicable) without breaking existing Rust workflows.
+
+## 2. Architecture & multithreading (single-player) — design targets
+
+**Current Horizon model (reference):** single-player runs an integrated server thread and the window/client joins it (see `docs/server-levels.md`, `crates/horizon-client/src/game/integrated.rs`). Chunk generation/lighting/meshing already use worker pools (`streaming`).
+
+**Target: full multithreading with one controller core**
+
+- [ ] **Controller core (orchestrator):** A dedicated control thread/core responsible for:
+  - Frame/tick scheduling and phase barriers (simulation tick vs render extraction).
+  - Job graph dispatch, priority queues, and backpressure.
+  - Cross-subsystem coordination (world <-> render <-> audio <-> network/local link).
+  - Budgeting and telemetry hooks (tick time, stall detection).
+- [ ] **Thread roles (single-player integrated):**
+  - [ ] Controller/orchestrator thread.
+  - [ ] Simulation/server tick thread(s): authoritative game logic, entity/block ticks, level management (Overworld/Nether/End) with safe level swapping/parking semantics.
+  - [ ] Client/presentation thread: window, input sampling, render command submission (API thread constraints respected per graphics backend).
+  - [ ] Chunk/world workers: generation, lighting, meshing, region I/O (thread pool, work-stealing where beneficial).
+  - [ ] Networking/IPC thread (even for integrated server, keep transport abstraction clean for future multiplayer parity).
+  - [ ] Audio/misc background workers as needed.
+- [ ] **Data flow & synchronization:**
+  - [ ] Double/triple-buffered snapshots or immutable tick outputs for render readback (no render thread mutating sim state).
+  - [ ] Lock-free queues/channels for commands/events between controller, sim, and workers.
+  - [ ] Explicit ownership maps: which thread mutates chunks/entities/components; read-only views for parallel systems.
+  - [ ] Deterministic tick ordering where vanilla requires it (RNG draw order, block update order) even under parallel execution.
+- [ ] **Performance/optimization goals:**
+  - [ ] Parallelize independent chunk column work, entity AI batches (where safe), and meshing/light propagation.
+  - [ ] Minimize allocations in hot paths (arena/pool allocators, reuse buffers).
+  - [ ] Profile-guided hotspots (tracy/optick or platform profilers) and frame/tick budgets.
+- [ ] **Safety constraints:** No data races (TSan clean), bounded queues, graceful shutdown/join ordering, and watchdog for deadlocks in debug builds.
+
+## 3. Subsystem rewrite roadmap (high level)
+
+- [ ] **Core primitives:** math (Java-compat where parity requires: `jmath` equivalents), positions, random, NBT/SNBT, registry IDs, text/components.
+- [ ] **World/storage:** region/anvil format, chunk/paletted storage, block states, block entities, datafix hooks (as needed), save/load.
+- [ ] **Worldgen:** noise, density, biomes, features, structures/carvers — port with oracle comparisons against vanilla/Horizon outputs.
+- [ ] **Protocol/network:** codec/framing/encryption, packet definitions for 26.3 (777), client/server handshake/play flows.
+- [ ] **Simulation:** entities, physics/collisions, items/inventory/containers, crafting, commands, redstone/block ticks, mobs/AI, combat, dimensions/portals.
+- [ ] **Rendering/client:** resource loading, models/atlas, chunk mesher, lighting, GPU backend abstraction, UI/HUD/screens, input/controllers, audio.
+- [ ] **Platform/launcher integration:** options, paths, telemetry hooks (opt-in), mod/content interfaces (future), packaging.
+- [ ] **Parity & testing:** adapter layer to reuse/compare with Horizon's Java oracles and Rust probes where possible; new C++ probes/harnesses mirroring `tools/test_*_parity.py` patterns.
+
+## 4. Memory safety & convenience checklist (ongoing)
+
+- [ ] RAII everywhere; no manual `new`/`delete` in app code (factory helpers returning smart pointers/values).
+- [ ] Use `std::optional`, `std::variant`, `std::expected` (or equivalent) for fallible operations.
+- [ ] Strong types/IDs for handles (entity, block pos, chunk coords) to prevent mixups.
+- [ ] Static analysis (`clang-tidy`, cppcheck where useful) and warnings-as-errors in CI.
+- [ ] Runtime sanitizers in debug/CI builds (ASan, UBSan, TSan).
+- [ ] Clear documentation for lifetime/ownership of GPU resources, world data, and cross-thread messages.
+
+## 5. Cleanup / "remove junk"
+
+- [ ] Audit for generated/build artifacts accidentally tracked (none obvious now; keep `.gitignore` comprehensive for C++: `build/`, `cmake-build-*`, `compile_commands.json` if generated, etc.).
+- [ ] Identify dead/obsolete scripts or duplicated configs only after confirming they are unused (do **not** delete unfamiliar user work).
+- [ ] Consolidate duplicate docs/plans if created during rewrite; keep one canonical TODO/roadmap for Facile.
+- [ ] Remove temporary experiment files created during this effort (if any) before final commits.
+
+## 6. Commit & process discipline
+
+- [ ] Make small, reviewable commits with clear messages for each critical milestone (plan, scaffold, subsystem ports, threading changes).
+- [ ] Run relevant format/lint/build/test checks before committing C++ changes (define `pr_ready` equivalent for `cpp/`).
+- [ ] Keep Rust codebase buildable unless an explicit migration cutover is agreed and documented.
+- [ ] Record major decisions in `docs/facile-cpp-rewrite.md` (architecture, threading model, tradeoffs).
+
+## 7. Near-term execution queue (next iterations)
+
+1. Commit TODO + architecture plan doc.
+2. Add `cpp/` scaffold (CMake, core lib, app stub, tests, clang-format/tidy).
+3. Implement controller/job-system prototype and thread model proof-of-concept (no gameplay yet).
+4. Port `horizon-core`-equivalent primitives (math/random/pos/nbt) with unit tests.
+5. Define interop boundary for parity data/oracles.
+
+---
+*This is an AI-assisted rewrite plan. Validate each milestone against Horizon's behavior and project constraints before relying on it for releases.*

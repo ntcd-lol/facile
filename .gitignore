@@ -35,3 +35,13 @@
 
 # Release-only compiled original exporter bundle.
 /exporters/
+
+# C++ rewrite (Facile)
+/cpp/build/
+/cpp/cmake-build-*/
+/cpp/**/CMakeCache.txt
+/cpp/**/CMakeFiles/
+/cpp/**/compile_commands.json
+/cpp/**/.cache/
+/facile_cpp/build/
+/facile_cpp/cmake-build-*/
