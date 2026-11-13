@@ -25,6 +25,15 @@ void Controller::start(TickFn tick_fn) {
   controller_thread_ = std::thread([this, fn = std::move(tick_fn)]() mutable { loop(std::move(fn)); });
 }
 
+void Controller::start_phased(TickPhases phases) {
+  start([ph = std::move(phases)](std::uint64_t tick_index, Controller& c) mutable {
+    if (ph.pre_tick) ph.pre_tick(tick_index, c);
+    if (ph.simulate) ph.simulate(tick_index, c);
+    if (ph.post_simulate) ph.post_simulate(tick_index, c);
+    if (ph.extract) ph.extract(tick_index, c);
+  });
+}
+
 void Controller::stop() {
   stop_requested_.store(true, std::memory_order_release);
   if (controller_thread_.joinable()) {

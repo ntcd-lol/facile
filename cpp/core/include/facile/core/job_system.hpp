@@ -80,6 +80,37 @@ private:
   bool stopped_ = false;
 };
 
+// Tracks completion of a group of submitted jobs (simple phase barrier primitive).
+class JobGroup : public std::enable_shared_from_this<JobGroup> {
+public:
+  explicit JobGroup(std::size_t count = 0) : pending_(count) {}
+
+  void add(std::size_t n = 1) {
+    pending_.fetch_add(n, std::memory_order_relaxed);
+  }
+
+  void done() {
+    if (pending_.fetch_sub(1, std::memory_order_acq_rel) == 1) {
+      std::lock_guard<std::mutex> lock(mu_);
+      cv_.notify_all();
+    }
+  }
+
+  void wait() {
+    std::unique_lock<std::mutex> lock(mu_);
+    cv_.wait(lock, [&] { return pending_.load(std::memory_order_acquire) == 0; });
+  }
+
+  [[nodiscard]] bool complete() const {
+    return pending_.load(std::memory_order_acquire) == 0;
+  }
+
+private:
+  std::atomic<std::size_t> pending_{0};
+  std::mutex mu_;
+  std::condition_variable cv_;
+};
+
 // Fixed-size worker pool executing jobs from a shared queue.
 class WorkerPool {
 public:
@@ -102,6 +133,23 @@ public:
     auto task = std::make_shared<std::packaged_task<R()>>(std::forward<F>(fn));
     std::future<R> fut = task->get_future();
     queue_.push([task]() { (*task)(); });
+    return fut;
+  }
+
+  template <class F>
+  auto submit_tracked(const std::shared_ptr<JobGroup>& group, F&& fn)
+      -> std::future<std::invoke_result_t<F>> {
+    group->add(1);
+    using R = std::invoke_result_t<F>;
+    auto task = std::make_shared<std::packaged_task<R()>>(std::forward<F>(fn));
+    std::future<R> fut = task->get_future();
+    queue_.push([task, group]() {
+      struct Guard {
+        std::shared_ptr<JobGroup> g;
+        ~Guard() { if (g) g->done(); }
+      } guard{group};
+      (*task)();
+    });
     return fut;
   }
 

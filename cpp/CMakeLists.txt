@@ -40,10 +40,13 @@ target_include_directories(facile_core
 find_package(Threads REQUIRED)
 target_link_libraries(facile_core PUBLIC Threads::Threads)
 
+add_subdirectory(world)
+add_subdirectory(protocol)
+
 add_executable(facile_app
   app/src/main.cpp
 )
-target_link_libraries(facile_app PRIVATE facile_core)
+target_link_libraries(facile_app PRIVATE facile_core facile_world facile_protocol)
 
 include(CTest)
 if(FACILE_BUILD_TESTS)
@@ -64,4 +67,10 @@ if(FACILE_BUILD_TESTS)
   )
   target_link_libraries(facile_core_primitives_tests PRIVATE facile_core)
   add_test(NAME core_primitives COMMAND facile_core_primitives_tests)
+
+  add_executable(facile_modules_tests
+    tests/modules_test.cpp
+  )
+  target_link_libraries(facile_modules_tests PRIVATE facile_core facile_world facile_protocol)
+  add_test(NAME modules COMMAND facile_modules_tests)
 endif()

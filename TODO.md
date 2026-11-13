@@ -18,7 +18,7 @@
 - [x] **Commit this plan** and any initial scaffolding as a critical checkpoint. *(commit `d2263a0e7b`)*
 - [x] Create C++ workspace scaffold:
   - [x] `cpp/CMakeLists.txt` with C++20 baseline, compiler warnings, sanitizers option, and presets (`CMakePresets.json`).
-  - [x] Initial directory layout started: `cpp/core/`, `cpp/app/`, `cpp/tests/` (more layers to be added: `world/`, `protocol/`, `server/`, `client/`, `platform/`, etc.).
+  - [x] Initial directory layout started: `cpp/core/`, `cpp/app/`, `cpp/tests/`, plus scaffold modules `cpp/world/` and `cpp/protocol/` (more layers to be added: `server/`, `client/`, `platform/`, etc.).
   - [ ] Third-party strategy: vendored/fetch (fmt, spdlog, glm, EnTT or custom ECS, asio or networking lib, etc.) pinned and audited; document licenses in `THIRD_PARTY_NOTICES.md` updates when added.
   - [x] Minimal "hello world" executable + unit test target to prove toolchain (MSVC/VS2022 build verified locally).
 - [ ] Establish coding standards: `.clang-format`, `.clang-tidy`, naming conventions, error-handling policy (exceptions vs `expected`), and module ownership docs.
@@ -33,7 +33,8 @@
 - [x] **Controller core (orchestrator) prototype:** Dedicated controller thread with tick scheduling and worker-pool dispatch implemented in `cpp/core` (`Controller`, `JobQueue`, `WorkerPool`) as a bootstrap for "one core acting as a controller".
   - [x] Frame/tick scheduling loop (fixed interval, max ticks support) and basic stats.
   - [x] Background job dispatch to worker threads from controller ticks.
-  - [ ] Phase barriers (simulation tick vs render extraction), priority queues/backpressure, cross-subsystem coordination, and budgeting/telemetry hooks.
+  - [x] Bootstrap phase hooks (`pre_tick/simulate/post_simulate/extract`) and tracked-job barrier primitive (`JobGroup`) for tick-phase synchronization.
+  - [ ] Priority queues/backpressure, richer cross-subsystem coordination, and budgeting/telemetry hooks.
 - [ ] **Thread roles (single-player integrated):**
   - [ ] Controller/orchestrator thread.
   - [ ] Simulation/server tick thread(s): authoritative game logic, entity/block ticks, level management (Overworld/Nether/End) with safe level swapping/parking semantics.

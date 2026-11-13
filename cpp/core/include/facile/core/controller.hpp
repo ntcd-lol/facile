@@ -30,6 +30,13 @@ public:
   };
 
   using TickFn = std::function<void(std::uint64_t tick_index, Controller&)>;
+  // Optional phased tick hooks (prototype for sim/extract barriers under controller orchestration).
+  struct TickPhases {
+    TickFn pre_tick;         // input/network ingest, scheduling decisions
+    TickFn simulate;         // authoritative simulation step (single-player server thread role)
+    TickFn post_simulate;    // integrate results, enqueue derived jobs
+    TickFn extract;          // produce render/audio snapshot handoff
+  };
 
   explicit Controller(Config config = {});
   ~Controller();
@@ -39,6 +46,7 @@ public:
 
   // Start controller thread (idempotent if already running).
   void start(TickFn tick_fn);
+  void start_phased(TickPhases phases);
   // Request stop and join controller/worker threads.
   void stop();
 
@@ -47,6 +55,12 @@ public:
   auto submit_job(F&& fn) {
     stats_jobs_.fetch_add(1, std::memory_order_relaxed);
     return pool_.submit(std::forward<F>(fn));
+  }
+
+  template <class F>
+  auto submit_tracked(const std::shared_ptr<JobGroup>& group, F&& fn) {
+    stats_jobs_.fetch_add(1, std::memory_order_relaxed);
+    return pool_.submit_tracked(group, std::forward<F>(fn));
   }
 
   [[nodiscard]] bool running() const { return running_.load(std::memory_order_acquire); }
