@@ -91,7 +91,7 @@
 1. ~~Commit TODO + architecture plan doc.~~ ✅
 2. ~~Add `cpp/` scaffold (CMake, core lib, app stub, tests, clang-format/tidy).~~ ✅ (clang-tidy config pending)
 3. ~~Implement controller/job-system prototype and thread model proof-of-concept (no gameplay yet).~~ ✅ (bootstrap in `cpp/core`)
-4. Port `horizon-core`-equivalent primitives (math/random/pos/nbt) with unit tests.
+4. Port `horizon-core`-equivalent primitives (math/random/pos/nbt) with unit tests. **(in progress)** — added `cpp/core` bootstrap implementations for positions (`BlockPos/SectionPos/ChunkPos` pack/unpack/floor math), `LegacyRandom` core LCG operations, and NBT tag model foundations with tests.
 5. Define interop boundary for parity data/oracles.
 
 ---

@@ -30,6 +30,7 @@ endif()
 add_library(facile_core
   core/src/version.cpp
   core/src/controller.cpp
+  core/src/nbt.cpp
 )
 target_include_directories(facile_core
   PUBLIC
@@ -57,4 +58,10 @@ if(FACILE_BUILD_TESTS)
   )
   target_link_libraries(facile_controller_tests PRIVATE facile_core)
   add_test(NAME controller COMMAND facile_controller_tests)
+
+  add_executable(facile_core_primitives_tests
+    tests/core_primitives_test.cpp
+  )
+  target_link_libraries(facile_core_primitives_tests PRIVATE facile_core)
+  add_test(NAME core_primitives COMMAND facile_core_primitives_tests)
 endif()
