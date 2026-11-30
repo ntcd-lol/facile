@@ -58,6 +58,14 @@ struct Vec3 {
   [[nodiscard]] bool is_finite() const { return std::isfinite(x) && std::isfinite(y) && std::isfinite(z); }
   [[nodiscard]] Vec3 reverse_scale(double s) const { return *this * s; }
   // Java/Minecraft `lerp(amount,a,b)` uses a + amount*(b-a); member form provided above.
+
+  // Rotation helpers (vanilla trig approximation; horizon-core uses quantized table).
+  [[nodiscard]] Vec3 rotate_x(float angle) const { const double c=std::cos(angle), s=std::sin(angle); return {x, y*c + z*s, z*c - y*s}; }
+  [[nodiscard]] Vec3 rotate_y(float angle) const { const double c=std::cos(angle), s=std::sin(angle); return {x*c + z*s, y, z*c - x*s}; }
+  [[nodiscard]] Vec3 rotate_z(float angle) const { const double c=std::cos(angle), s=std::sin(angle); return {x*c + y*s, y*c - x*s, z}; }
+  [[nodiscard]] Vec3 rotate_clockwise_90() const { return {-z, y, x}; }
+  [[nodiscard]] Vec3 with_component(int axis, double value) const { Vec3 r=*this; if(axis==0)r.x=value; else if(axis==1)r.y=value; else r.z=value; return r; }
+  [[nodiscard]] Vec3 align(bool ax, bool ay, bool az) const { return {ax?std::floor(x):x, ay?std::floor(y):y, az?std::floor(z):z}; }
 };
 
 struct AABB {
