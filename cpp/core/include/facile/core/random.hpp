@@ -157,6 +157,14 @@ public:
     return LegacyRandom::from_state(h ^ base_);
   }
 
+  // Rust PositionalRandom::from_hash_of_utf16.
+  [[nodiscard]] LegacyRandom from_hash_of_utf16(std::u16string_view name) const {
+    std::int32_t hash = 0;
+    for (char16_t u : name) hash = hash * 31 + static_cast<std::int32_t>(static_cast<std::uint16_t>(u));
+    const auto h = static_cast<std::uint64_t>(static_cast<std::int64_t>(hash)) & LegacyRandom::kMask;
+    return LegacyRandom::from_state(h ^ base_);
+  }
+
 private:
   std::int64_t seed_ = 0;
   std::uint64_t base_ = 0;

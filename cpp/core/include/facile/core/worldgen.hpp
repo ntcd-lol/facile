@@ -153,6 +153,7 @@ public:
   [[nodiscard]] WorldgenRandom<Source> at(const BlockPos& position) const { return WorldgenRandom<Source>::plain(p_.at(position)); }
   [[nodiscard]] WorldgenRandom<Source> from_seed(std::int64_t seed) const { return WorldgenRandom<Source>::plain(p_.from_seed(seed)); }
   [[nodiscard]] WorldgenRandom<Source> from_hash_of(std::string_view name) const { return WorldgenRandom<Source>::plain(p_.from_hash_of(name)); }
+  [[nodiscard]] WorldgenRandom<Source> from_hash_of_utf16(std::u16string_view name) const { return WorldgenRandom<Source>::plain(p_.from_hash_of_utf16(name)); }
 
 private:
   P p_;

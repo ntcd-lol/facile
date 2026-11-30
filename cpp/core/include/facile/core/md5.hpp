@@ -6,6 +6,8 @@
 #include <string_view>
 #include <vector>
 
+#include "facile/core/java_string.hpp"
+
 namespace facile::core {
 
 // Minimal MD5 port from Horizon's horizon-core random/hash.rs (RFC1321 vectors), internal seed transform.
@@ -114,6 +116,12 @@ private:
   for (int i = 0; i < 8; ++i) lo = (lo << 8) | bytes[i];
   for (int i = 8; i < 16; ++i) hi = (hi << 8) | bytes[i];
   return {lo, hi};
+}
+
+// Vanilla name-derived seed from UTF-16 (malformed surrogates replaced with '?', then UTF-8), ported from seed_from_hash_utf16.
+[[nodiscard]] inline std::array<std::uint64_t, 2> seed_from_hash_utf16(const std::vector<std::uint16_t>& units) {
+  JavaString s(units);
+  return seed_from_hash(s.to_utf8_lossy());
 }
 
 } // namespace facile::core

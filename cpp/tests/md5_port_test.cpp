@@ -36,6 +36,10 @@ int main() {
   }
   auto seed = facile::core::seed_from_hash("minecraft:ore");
   if (seed[0] == 0 && seed[1] == 0) return 1;
+  // seed_from_hash_utf16 malformed surrogate replacement (ported Rust test).
+  auto s1 = facile::core::seed_from_hash_utf16(std::vector<std::uint16_t>{0xd800, 0x61, 0xdc00});
+  auto s2 = facile::core::seed_from_hash("?a?");
+  if (s1 != s2) { std::cerr << "utf16 malformed\n"; return 1; }
   std::cout << "ok\n";
   return 0;
 }

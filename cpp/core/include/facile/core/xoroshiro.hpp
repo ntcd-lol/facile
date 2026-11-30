@@ -4,6 +4,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string_view>
+#include <vector>
 
 #include "facile/core/md5.hpp"
 #include "facile/core/position.hpp"
@@ -110,6 +111,12 @@ public:
 
   [[nodiscard]] XoroshiroRandom from_hash_of(std::string_view name) const {
     auto [lo, hi] = seed_from_hash(name);
+    return XoroshiroRandom::from_state(lo ^ lo_, hi ^ hi_);
+  }
+
+  // Rust PositionalRandom::from_hash_of_utf16.
+  [[nodiscard]] XoroshiroRandom from_hash_of_utf16(std::u16string_view name) const {
+    auto [lo, hi] = seed_from_hash_utf16(std::vector<std::uint16_t>(name.begin(), name.end()));
     return XoroshiroRandom::from_state(lo ^ lo_, hi ^ hi_);
   }
 
