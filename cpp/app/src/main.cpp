@@ -220,6 +220,7 @@ struct WorldInput {
   bool click_to_capture = false;
   bool focus_lost = false;
   bool focus_gained = false;
+  bool f3_pressed = false;
   float mouse_dx = 0.0F;
   float mouse_dy = 0.0F;
 };
@@ -240,6 +241,9 @@ WorldInput pump_world_events(bool captured) {
     } else if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE &&
                !event.key.repeat) {
       out.escape_pressed = true;
+    } else if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_F3 &&
+               !event.key.repeat) {
+      out.f3_pressed = true;
     } else if (event.type == SDL_EVENT_MOUSE_MOTION && captured) {
       out.mouse_dx += static_cast<float>(event.motion.xrel);
       out.mouse_dy += static_cast<float>(event.motion.yrel);
@@ -347,6 +351,7 @@ int main(int argc, char** argv) {
   bool wants_capture = captured; // Horizon regrabs on refocus after auto-release
   bool paused = false;
   bool options_open = false;
+  bool show_debug = true;
   int pause_hovered = -1;
   int options_hovered = -1;
   FacileOptions options = load_options();
@@ -358,6 +363,9 @@ int main(int argc, char** argv) {
   float pitch = 0.0F;
   std::uint64_t command_seq = 0;
   bool quit = false;
+  auto fps_last = std::chrono::steady_clock::now();
+  std::uint32_t fps_frames = 0;
+  float fps_value = 0.0F;
 
   while (server.running() && !quit) {
     const WorldInput input = pump_world_events(captured);
@@ -454,6 +462,17 @@ int main(int argc, char** argv) {
 
     if (input.resized && !renderer.recreate_swapchain())
       break;
+    if (input.f3_pressed) show_debug = !show_debug;
+    ++fps_frames;
+    {
+      const auto now = std::chrono::steady_clock::now();
+      const float elapsed = std::chrono::duration<float>(now - fps_last).count();
+      if (elapsed >= 0.5F) {
+        fps_value = static_cast<float>(fps_frames) / elapsed;
+        fps_frames = 0;
+        fps_last = now;
+      }
+    }
 
     if (captured && !paused) {
       yaw += input.mouse_dx * mouse_sensitivity;
@@ -505,16 +524,19 @@ int main(int argc, char** argv) {
       facile::ui::MenuScene ui;
       ui.width = renderer.width();
       ui.height = renderer.height();
-      const std::string l1 = "Facile 0.1.0  tick " + std::to_string(snapshot->tick);
-      const std::string l2 = "xyz " + std::to_string(static_cast<int>(snapshot->player.position.x)) +
-                             " " + std::to_string(static_cast<int>(snapshot->player.position.y)) +
-                             " " + std::to_string(static_cast<int>(snapshot->player.position.z)) +
-                             "  chunks " + std::to_string(snapshot->chunks.size());
-      const char* capture_text =
-          paused ? "Game paused" : (captured ? "Mouse captured (Esc to pause)" : "Click to capture mouse");
-      facile::ui::detail::add_text(ui.quads, l1, 8.0F, 8.0F, true);
-      facile::ui::detail::add_text(ui.quads, l2, 8.0F, 22.0F, true);
-      facile::ui::detail::add_text(ui.quads, capture_text, 8.0F, 36.0F, true);
+      if (show_debug) {
+        const std::string l1 = "Facile 0.1.0  " + std::to_string(static_cast<int>(fps_value)) + " fps  tick " +
+                               std::to_string(snapshot->tick);
+        const std::string l2 = "xyz " + std::to_string(static_cast<int>(snapshot->player.position.x)) +
+                               " " + std::to_string(static_cast<int>(snapshot->player.position.y)) +
+                               " " + std::to_string(static_cast<int>(snapshot->player.position.z)) +
+                               "  chunks " + std::to_string(snapshot->chunks.size());
+        const char* capture_text =
+            paused ? "Game paused" : (captured ? "Mouse captured (Esc to pause)" : "Click to capture mouse");
+        facile::ui::detail::add_text(ui.quads, l1, 8.0F, 8.0F, true);
+        facile::ui::detail::add_text(ui.quads, l2, 8.0F, 22.0F, true);
+        facile::ui::detail::add_text(ui.quads, capture_text, 8.0F, 36.0F, true);
+      }
       if (!paused) {
         const float cx = std::floor(static_cast<float>(ui.width) * 0.5F);
         const float cy = std::floor(static_cast<float>(ui.height) * 0.5F);
