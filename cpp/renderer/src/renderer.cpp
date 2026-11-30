@@ -963,7 +963,7 @@ bool Renderer::upload_vertices(const std::vector<DrawVertex>& vertices) {
 
 bool Renderer::render_draw_list(const DrawList& list) {
   if (!upload_vertices(list.vertices)) return false;
-  return render_clear(0.02f, 0.03f, 0.05f, 1.0f, false);
+  return render_frame(0.02f, 0.03f, 0.05f, 1.0f, true, nullptr);
 }
 
 bool Renderer::render_ui(const UiDrawList& list) {

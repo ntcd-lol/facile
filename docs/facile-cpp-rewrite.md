@@ -118,7 +118,10 @@ downward-positive Y, so the scene-to-NDC conversion must not invert `y`; and
 produces black samples. Version 26.3 ships 1x1 panorama placeholders in the jar, so the menu draws
 a vanilla-coloured sky gradient with the white texture until real panorama art is available.
 Clicking Singleplayer leaves the menu and starts the same controller-driven server/world loop used
-by `--play`; Quit and Escape exit. The full Debug suite is 71/71 green.
+by `--play`; Quit and Escape exit. Visual verification then caught a second renderer gap:
+`render_draw_list` uploaded snapshot vertices but presented with the draw flag disabled, so the
+world was a flat clear colour. It now submits the graphics pipeline with the uploaded draw list,
+and the generated 3x3 chunk tiles are visible in the window. The full Debug suite is 71/71 green.
 
 ### 4.4 Memory and safety practices
 
