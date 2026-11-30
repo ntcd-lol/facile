@@ -101,6 +101,18 @@ if(FACILE_BUILD_TESTS)
   target_link_libraries(facile_nbt_port_tests PRIVATE facile_core)
   add_test(NAME nbt_port COMMAND facile_nbt_port_tests)
 
+  add_executable(facile_compression_tests
+    tests/compression_test.cpp
+  )
+  target_link_libraries(facile_compression_tests PRIVATE facile_world)
+  add_test(NAME compression COMMAND facile_compression_tests)
+
+  add_executable(facile_region_tests
+    tests/region_test.cpp
+  )
+  target_link_libraries(facile_region_tests PRIVATE facile_world)
+  add_test(NAME region COMMAND facile_region_tests)
+
   add_executable(facile_controller_backpressure_tests
     tests/controller_backpressure_test.cpp
   )
