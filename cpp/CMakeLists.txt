@@ -43,13 +43,14 @@ target_link_libraries(facile_core PUBLIC Threads::Threads)
 add_subdirectory(world)
 add_subdirectory(protocol)
 add_subdirectory(server)
+add_subdirectory(renderer)
 add_subdirectory(platform)
 add_subdirectory(client)
 
 add_executable(facile_app
   app/src/main.cpp
 )
-target_link_libraries(facile_app PRIVATE facile_core facile_world facile_protocol facile_server facile_platform facile_client)
+target_link_libraries(facile_app PRIVATE facile_core facile_world facile_protocol facile_server facile_platform facile_client facile_renderer)
 
 include(CTest)
 if(FACILE_BUILD_TESTS)
@@ -112,6 +113,12 @@ if(FACILE_BUILD_TESTS)
   )
   target_link_libraries(facile_chunk_status_port_tests PRIVATE facile_world facile_core)
   add_test(NAME chunk_status_port COMMAND facile_chunk_status_port_tests)
+
+  add_executable(facile_renderer_scaffold_tests
+    tests/renderer_scaffold_test.cpp
+  )
+  target_link_libraries(facile_renderer_scaffold_tests PRIVATE facile_renderer facile_core)
+  add_test(NAME renderer_scaffold COMMAND facile_renderer_scaffold_tests)
 
   add_executable(facile_vec3_tests
     tests/vec3_test.cpp
