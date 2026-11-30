@@ -229,6 +229,20 @@ public:
     return build(strategy, std::move(palette), ids);
   }
 
+  // has: whether any ENTRY satisfies predicate (unused palette entries don't count).
+  template <class Pred>
+  [[nodiscard]] bool has(Pred predicate) const {
+    if (auto* s = std::get_if<Single>(&palette_)) return predicate(s->value);
+    if (auto* l = std::get_if<List>(&palette_)) {
+      const std::size_t n = strategy_.entries();
+      for (std::size_t i = 0; i < n; ++i) if (predicate(get(i))) return true;
+      return false;
+    }
+    const std::size_t n = strategy_.entries();
+    for (std::size_t i = 0; i < n; ++i) if (predicate(get(i))) return true;
+    return false;
+  }
+
   // maybeHas: palette entries no longer used still count.
   template <class Pred>
   [[nodiscard]] bool maybe_has(Pred predicate) const {
