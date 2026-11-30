@@ -121,6 +121,29 @@ public:
     return first;
   }
 
+  // unpack_ids_mapped: out[i]=map[id]; single leaves out unchanged.
+  template <class T>
+  void unpack_ids_mapped(std::vector<T>& out, const std::vector<T>& map) const {
+    out.assign(strategy_.entries(), T{});
+    if (bits_ == 0) return; // single value stores no ids
+    const std::size_t bits = bits_, per = 64 / bits; const std::uint64_t m = mask(bits);
+    std::size_t idx = 0;
+    for (std::uint64_t word : words_) {
+      for (std::size_t slot = 0; slot < per && idx < out.size(); ++slot, ++idx) out[idx] = map[(word >> (slot * bits)) & m];
+    }
+  }
+
+  // unpack_ids: list-palette ids + list, nullopt for single/global.
+  std::optional<const std::vector<std::uint32_t>*> unpack_ids(std::vector<std::uint16_t>& ids) const {
+    auto* l = std::get_if<List>(&palette_);
+    if (!l) return std::nullopt;
+    ids.assign(strategy_.entries(), 0);
+    const std::size_t bits = bits_, per = bits==0?ids.size():64/bits; const std::uint64_t m = mask(bits);
+    std::size_t idx = 0;
+    for (std::uint64_t word : words_) for (std::size_t slot=0; slot<per && idx<ids.size(); ++slot, ++idx) ids[idx] = static_cast<std::uint16_t>((word >> (slot*bits)) & m);
+    return &l->values;
+  }
+
   // PalettedContainer.read: `bits`, palette VarInt entries (single one for bits==0, none for global), longs.
   static PalettedContainer from_wire(PalettedStrategy strategy, std::uint8_t bits,
                                      std::vector<std::uint32_t> palette, std::vector<std::uint64_t> words) {
