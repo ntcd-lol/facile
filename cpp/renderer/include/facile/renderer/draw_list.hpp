@@ -187,8 +187,9 @@ namespace detail {
 // chunk culling and face shading; the GPU vertex shader applies the MVP matrix
 // and the depth buffer handles visibility.
 [[nodiscard]] inline DrawList build_terrain_draw_list(std::span<const ChunkView> chunks,
-                                                      const Camera& camera, float /*aspect*/) {
+                                                      const Camera& camera, float aspect) {
   const float max_distance_sq = camera.view_distance * camera.view_distance;
+  const Mat4 vp = camera_view_projection(camera, aspect);
   DrawList list;
   for (const ChunkView& chunk : chunks) {
     if (chunk.mesh.size() < 3U)
@@ -197,6 +198,21 @@ namespace detail {
     const float cz = static_cast<float>(chunk.z) * 16.0F + 8.0F - camera.z;
     if (cx * cx + cz * cz > max_distance_sq)
       continue;
+    // Conservative clip-space sphere test (center + radius) to skip chunks
+    // clearly outside the view frustum before uploading to GPU.
+    const float cyw = chunk.average_height > 0.0F ? chunk.average_height : camera.y;
+    const float wx = cx + camera.x;
+    const float wy = cyw;
+    const float wz = cz + camera.z;
+    const float px = vp.m[0] * wx + vp.m[4] * wy + vp.m[8] * wz + vp.m[12];
+    const float py = vp.m[1] * wx + vp.m[5] * wy + vp.m[9] * wz + vp.m[13];
+    const float pw = vp.m[3] * wx + vp.m[7] * wy + vp.m[11] * wz + vp.m[15];
+    const float radius = 24.0F; // covers a 16xH chunk conservatively
+    if (pw > 0.1F) {
+      const float r = radius * std::abs(vp.m[0]);
+      if (px < -pw - r || px > pw + r || py < -pw - r || py > pw + r) continue;
+      if (pw < -r) continue;
+    }
 
     list.vertices.reserve(list.vertices.size() + chunk.mesh.size());
     for (std::size_t i = 0; i + 2U < chunk.mesh.size(); i += 3U) {

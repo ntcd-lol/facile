@@ -441,6 +441,16 @@ int main(int argc, char** argv) {
       facile::ui::detail::add_text(ui.quads, l1, 8.0F, 8.0F, true);
       facile::ui::detail::add_text(ui.quads, l2, 8.0F, 22.0F, true);
       facile::ui::detail::add_text(ui.quads, capture_text, 8.0F, 36.0F, true);
+      if (!paused) {
+        const float cx = std::floor(static_cast<float>(ui.width) * 0.5F);
+        const float cy = std::floor(static_cast<float>(ui.height) * 0.5F);
+        ui.quads.push_back(facile::ui::MenuQuad{
+            facile::ui::MenuTexture::White, cx - 7.0F, cy - 1.0F, 14.0F, 2.0F,
+            0.0F, 0.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 0.9F});
+        ui.quads.push_back(facile::ui::MenuQuad{
+            facile::ui::MenuTexture::White, cx - 1.0F, cy - 7.0F, 2.0F, 14.0F,
+            0.0F, 0.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 0.9F});
+      }
       if (paused) {
         const auto pause = facile::ui::build_pause_menu(
             static_cast<int>(renderer.width()), static_cast<int>(renderer.height()), pause_hovered);
