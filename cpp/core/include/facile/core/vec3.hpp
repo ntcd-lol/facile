@@ -71,6 +71,10 @@ struct Vec3 {
   [[nodiscard]] double component(int axis) const { return axis==0?x:(axis==1?y:z); }
   // Vec3::relative(direction,distance) using a 3-component normal.
   [[nodiscard]] Vec3 relative(std::array<int,3> normal, double distance) const { return {x + distance*normal[0], y + distance*normal[1], z + distance*normal[2]}; }
+  [[nodiscard]] Vec3 floor() const { return {std::floor(x), std::floor(y), std::floor(z)}; }
+  static constexpr Vec3 zero() { return {0,0,0}; }
+  // Vanilla lerp(amount,a,b) free form.
+  [[nodiscard]] static Vec3 lerp(double amount, const Vec3& a, const Vec3& b) { return {a.x + amount*(b.x-a.x), a.y + amount*(b.y-a.y), a.z + amount*(b.z-a.z)}; }
 };
 
 struct AABB {
