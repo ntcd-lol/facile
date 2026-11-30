@@ -114,6 +114,12 @@ if(FACILE_BUILD_TESTS)
   target_link_libraries(facile_chunk_status_port_tests PRIVATE facile_world facile_core)
   add_test(NAME chunk_status_port COMMAND facile_chunk_status_port_tests)
 
+  add_executable(facile_java_string_port_tests
+    tests/java_string_port_test.cpp
+  )
+  target_link_libraries(facile_java_string_port_tests PRIVATE facile_core)
+  add_test(NAME java_string_port COMMAND facile_java_string_port_tests)
+
   add_executable(facile_heightmap_port_tests
     tests/heightmap_port_test.cpp
   )
