@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 
@@ -77,6 +78,37 @@ struct AABB {
   }
   [[nodiscard]] bool contains(const Vec3& p) const { return p.x >= min_x && p.x < max_x && p.y >= min_y && p.y < max_y && p.z >= min_z && p.z < max_z; }
   [[nodiscard]] bool has_nan() const { return std::isnan(min_x) || std::isnan(min_y) || std::isnan(min_z) || std::isnan(max_x) || std::isnan(max_y) || std::isnan(max_z); }
+  // expand_towards/contract
+  [[nodiscard]] AABB expand_towards(const Vec3& amount) const {
+    double mn[3]={min_x,min_y,min_z}, mx[3]={max_x,max_y,max_z};
+    const double v[3]={amount.x,amount.y,amount.z};
+    for(int i=0;i<3;++i){ if(v[i]<0.0) mn[i]+=v[i]; else if(v[i]>0.0) mx[i]+=v[i]; }
+    return {mn[0],mn[1],mn[2],mx[0],mx[1],mx[2]};
+  }
+  [[nodiscard]] AABB contract(const Vec3& amount) const {
+    double mn[3]={min_x,min_y,min_z}, mx[3]={max_x,max_y,max_z};
+    const double v[3]={amount.x,amount.y,amount.z};
+    for(int i=0;i<3;++i){ if(v[i]<0.0) mn[i]-=v[i]; else if(v[i]>0.0) mx[i]-=v[i]; }
+    return {mn[0],mn[1],mn[2],mx[0],mx[1],mx[2]};
+  }
+  [[nodiscard]] AABB intersect(const AABB& o) const {
+    return {std::max(min_x,o.min_x), std::max(min_y,o.min_y), std::max(min_z,o.min_z), std::min(max_x,o.max_x), std::min(max_y,o.max_y), std::min(max_z,o.max_z)};
+  }
+  [[nodiscard]] AABB union_bounds(const AABB& o) const {
+    return {std::min(min_x,o.min_x), std::min(min_y,o.min_y), std::min(min_z,o.min_z), std::max(max_x,o.max_x), std::max(max_y,o.max_y), std::max(max_z,o.max_z)};
+  }
+  [[nodiscard]] double distance_squared_to_point(const Vec3& p) const {
+    const double dx = std::max(std::max(min_x - p.x, p.x - max_x), 0.0);
+    const double dy = std::max(std::max(min_y - p.y, p.y - max_y), 0.0);
+    const double dz = std::max(std::max(min_z - p.z, p.z - max_z), 0.0);
+    return dx*dx + dy*dy + dz*dz;
+  }
+  [[nodiscard]] double distance_squared_to_box(const AABB& o) const {
+    const double dx = std::max(std::max(min_x - o.max_x, o.min_x - max_x), 0.0);
+    const double dy = std::max(std::max(min_y - o.max_y, o.min_y - max_y), 0.0);
+    const double dz = std::max(std::max(min_z - o.max_z, o.min_z - max_z), 0.0);
+    return dx*dx + dy*dy + dz*dz;
+  }
   // Simplified of_size/unit_cube constructors.
   static AABB of_size(const Vec3& center, const Vec3& size) { return {center.x - size.x/2.0, center.y - size.y/2.0, center.z - size.z/2.0, center.x + size.x/2.0, center.y + size.y/2.0, center.z + size.z/2.0}; }
   static AABB unit_cube(const Vec3& lower) { return {lower.x, lower.y, lower.z, lower.x+1.0, lower.y+1.0, lower.z+1.0}; }
