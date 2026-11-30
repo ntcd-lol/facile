@@ -52,9 +52,10 @@ int main() {
     }
   }
 
-  // 'S' is code 83: index = 83 - 0x20 = 51, col = 51 % 16 = 3, row = 51 / 16 = 3.
+  // Vanilla font/ascii.png is a 16x16 grid indexed by the raw codepoint, so 'S'
+  // (83) sits at col 83 % 16 = 3, row 83 / 16 = 5.
   const float s_u0 = 3.0F / 16.0F;
-  const float s_v0 = 3.0F / 16.0F;
+  const float s_v0 = 5.0F / 16.0F;
   bool glyph_found = false;
   for (const facile::ui::MenuQuad& quad : scene.quads) {
     if (quad.texture == facile::ui::MenuTexture::FontAscii && near(quad.u0, s_u0) &&

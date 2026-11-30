@@ -256,6 +256,10 @@ if(FACILE_BUILD_TESTS)
   )
   target_link_libraries(facile_single_player_loop_tests PRIVATE facile_server)
   add_test(NAME single_player_loop COMMAND facile_single_player_loop_tests)
+  # The controller/worker determinism run generates 9 chunks on 120 ticks twice.
+  # That is fast optimized but takes several minutes in Debug, so give it room
+  # instead of looking like a hang.
+  set_tests_properties(single_player_loop PROPERTIES TIMEOUT 900 LABELS slow)
 
   add_executable(facile_draw_list_tests
     tests/draw_list_test.cpp
