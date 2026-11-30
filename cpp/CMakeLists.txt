@@ -42,11 +42,12 @@ target_link_libraries(facile_core PUBLIC Threads::Threads)
 
 add_subdirectory(world)
 add_subdirectory(protocol)
+add_subdirectory(server)
 
 add_executable(facile_app
   app/src/main.cpp
 )
-target_link_libraries(facile_app PRIVATE facile_core facile_world facile_protocol)
+target_link_libraries(facile_app PRIVATE facile_core facile_world facile_protocol facile_server)
 
 include(CTest)
 if(FACILE_BUILD_TESTS)
@@ -85,4 +86,16 @@ if(FACILE_BUILD_TESTS)
   )
   target_link_libraries(facile_nbt_io_tests PRIVATE facile_core)
   add_test(NAME nbt_io COMMAND facile_nbt_io_tests)
+
+  add_executable(facile_controller_backpressure_tests
+    tests/controller_backpressure_test.cpp
+  )
+  target_link_libraries(facile_controller_backpressure_tests PRIVATE facile_core)
+  add_test(NAME controller_backpressure COMMAND facile_controller_backpressure_tests)
+
+  add_executable(facile_server_tests
+    tests/server_test.cpp
+  )
+  target_link_libraries(facile_server_tests PRIVATE facile_server facile_core facile_world)
+  add_test(NAME server COMMAND facile_server_tests)
 endif()

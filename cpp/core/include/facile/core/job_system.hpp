@@ -20,7 +20,7 @@ namespace facile::core {
 // Intended as a building block for the controller-core scheduler.
 class JobQueue {
 public:
-  JobQueue() = default;
+  explicit JobQueue(std::size_t max_pending = 0) : max_pending_(max_pending) {}
   ~JobQueue() { shutdown(); }
 
   JobQueue(const JobQueue&) = delete;
@@ -35,6 +35,18 @@ public:
       jobs_.push_back(std::move(job));
     }
     cv_.notify_one();
+  }
+
+  // Returns false when queue is stopped or at capacity (max_pending_ != 0).
+  bool try_push(std::function<void()> job) {
+    {
+      std::lock_guard<std::mutex> lock(mu_);
+      if (stopped_) return false;
+      if (max_pending_ != 0 && jobs_.size() >= max_pending_) return false;
+      jobs_.push_back(std::move(job));
+    }
+    cv_.notify_one();
+    return true;
   }
 
   // Returns nullopt when queue is stopped and empty.
@@ -73,11 +85,17 @@ public:
     return jobs_.size();
   }
 
+  void set_max_pending(std::size_t max_pending) {
+    std::lock_guard<std::mutex> lock(mu_);
+    max_pending_ = max_pending;
+  }
+
 private:
   mutable std::mutex mu_;
   std::condition_variable cv_;
   std::deque<std::function<void()>> jobs_;
   bool stopped_ = false;
+  std::size_t max_pending_ = 0; // 0 = unlimited
 };
 
 // Tracks completion of a group of submitted jobs (simple phase barrier primitive).
@@ -114,7 +132,7 @@ private:
 // Fixed-size worker pool executing jobs from a shared queue.
 class WorkerPool {
 public:
-  explicit WorkerPool(std::size_t worker_count) {
+  explicit WorkerPool(std::size_t worker_count, std::size_t max_pending = 0) : queue_(max_pending) {
     if (worker_count == 0) worker_count = 1;
     workers_.reserve(worker_count);
     for (std::size_t i = 0; i < worker_count; ++i) {
@@ -133,6 +151,15 @@ public:
     auto task = std::make_shared<std::packaged_task<R()>>(std::forward<F>(fn));
     std::future<R> fut = task->get_future();
     queue_.push([task]() { (*task)(); });
+    return fut;
+  }
+
+  template <class F>
+  auto try_submit(F&& fn) -> std::optional<std::future<std::invoke_result_t<F>>> {
+    using R = std::invoke_result_t<F>;
+    auto task = std::make_shared<std::packaged_task<R()>>(std::forward<F>(fn));
+    std::future<R> fut = task->get_future();
+    if (!queue_.try_push([task]() { (*task)(); })) return std::nullopt;
     return fut;
   }
 
@@ -162,6 +189,7 @@ public:
   }
 
   JobQueue& queue() { return queue_; }
+  [[nodiscard]] const JobQueue& queue() const { return queue_; }
   [[nodiscard]] std::size_t worker_count() const { return workers_.size(); }
 
 private:

@@ -22,11 +22,16 @@ public:
     std::size_t worker_threads = 0; // 0 => hardware_concurrency-1 (min 1)
     std::chrono::milliseconds tick_interval{50}; // 20 TPS default
     std::uint64_t max_ticks = 0; // 0 => run until stop()
+    std::size_t max_pending_jobs = 0; // 0 = unlimited (backpressure off)
   };
 
   struct Stats {
     std::uint64_t ticks_executed = 0;
     std::uint64_t jobs_submitted = 0;
+    std::uint64_t jobs_rejected = 0;
+    std::uint64_t last_tick_us = 0;
+    std::uint64_t max_tick_us = 0;
+    std::size_t pending_jobs = 0;
   };
 
   using TickFn = std::function<void(std::uint64_t tick_index, Controller&)>;
@@ -58,6 +63,14 @@ public:
   }
 
   template <class F>
+  auto try_submit_job(F&& fn) {
+    auto fut = pool_.try_submit(std::forward<F>(fn));
+    if (fut) stats_jobs_.fetch_add(1, std::memory_order_relaxed);
+    else stats_jobs_rejected_.fetch_add(1, std::memory_order_relaxed);
+    return fut;
+  }
+
+  template <class F>
   auto submit_tracked(const std::shared_ptr<JobGroup>& group, F&& fn) {
     stats_jobs_.fetch_add(1, std::memory_order_relaxed);
     return pool_.submit_tracked(group, std::forward<F>(fn));
@@ -80,8 +93,11 @@ private:
   std::atomic<bool> stop_requested_{false};
   std::atomic<std::uint64_t> tick_{0};
   std::atomic<std::uint64_t> stats_jobs_{0};
+  std::atomic<std::uint64_t> stats_jobs_rejected_{0};
   mutable std::mutex stats_mu_;
   std::uint64_t stats_ticks_ = 0;
+  std::uint64_t stats_last_tick_us_ = 0;
+  std::uint64_t stats_max_tick_us_ = 0;
 };
 
 } // namespace facile::core

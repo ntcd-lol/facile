@@ -12,7 +12,7 @@ std::size_t Controller::resolve_workers(std::size_t requested) {
 }
 
 Controller::Controller(Config config)
-    : config_(config), pool_(resolve_workers(config.worker_threads)) {}
+    : config_(config), pool_(resolve_workers(config.worker_threads), config.max_pending_jobs) {}
 
 Controller::~Controller() { stop(); }
 
@@ -58,12 +58,17 @@ void Controller::loop(TickFn tick_fn) {
     }
 
     const auto idx = tick_.fetch_add(1, std::memory_order_acq_rel);
+    const auto tick_start = clock::now();
     if (tick_fn) {
       tick_fn(idx, *this);
     }
+    const auto tick_us = static_cast<std::uint64_t>(
+        std::chrono::duration_cast<std::chrono::microseconds>(clock::now() - tick_start).count());
     {
       std::lock_guard<std::mutex> lock(stats_mu_);
       stats_ticks_++;
+      stats_last_tick_us_ = tick_us;
+      if (tick_us > stats_max_tick_us_) stats_max_tick_us_ = tick_us;
     }
 
     next += config_.tick_interval;
@@ -80,8 +85,12 @@ Controller::Stats Controller::stats() const {
   {
     std::lock_guard<std::mutex> lock(stats_mu_);
     s.ticks_executed = stats_ticks_;
+    s.last_tick_us = stats_last_tick_us_;
+    s.max_tick_us = stats_max_tick_us_;
   }
   s.jobs_submitted = stats_jobs_.load(std::memory_order_relaxed);
+  s.jobs_rejected = stats_jobs_rejected_.load(std::memory_order_relaxed);
+  s.pending_jobs = pool_.queue().size();
   return s;
 }
 
