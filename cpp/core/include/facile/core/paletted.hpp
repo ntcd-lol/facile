@@ -67,6 +67,7 @@ struct Packed {
   std::uint8_t bits = 0;
   std::optional<std::vector<std::uint64_t>> data;
 };
+using PalettedPacked = Packed;
 
 class PalettedContainer {
 public:
