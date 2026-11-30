@@ -182,6 +182,8 @@ struct WorldInput {
   bool quit = false;
   bool escape_pressed = false;
   bool click_to_capture = false;
+  bool focus_lost = false;
+  bool focus_gained = false;
   float mouse_dx = 0.0F;
   float mouse_dy = 0.0F;
 };
@@ -195,6 +197,10 @@ WorldInput pump_world_events(bool captured) {
     } else if (event.type == SDL_EVENT_WINDOW_RESIZED ||
                event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) {
       out.resized = true;
+    } else if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
+      out.focus_lost = true;
+    } else if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED) {
+      out.focus_gained = true;
     } else if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE &&
                !event.key.repeat) {
       out.escape_pressed = true;
@@ -302,6 +308,7 @@ int main(int argc, char** argv) {
 
   SDL_Window* window = renderer.window();
   bool captured = window != nullptr;
+  bool wants_capture = captured; // Horizon regrabs on refocus after auto-release
   if (window != nullptr)
     SDL_SetWindowRelativeMouseMode(window, captured);
   float yaw = 0.0F;
@@ -315,9 +322,18 @@ int main(int argc, char** argv) {
       quit = true;
       break;
     }
+    if (input.focus_lost && captured) {
+      captured = false;
+      if (window != nullptr) SDL_SetWindowRelativeMouseMode(window, false);
+    }
+    if (input.focus_gained && wants_capture && !captured) {
+      captured = true;
+      if (window != nullptr) SDL_SetWindowRelativeMouseMode(window, true);
+    }
     if (input.escape_pressed) {
       if (captured) {
         captured = false;
+        wants_capture = false;
         if (window != nullptr) SDL_SetWindowRelativeMouseMode(window, false);
       } else {
         quit = true;
@@ -326,6 +342,7 @@ int main(int argc, char** argv) {
     }
     if (input.click_to_capture && !captured) {
       captured = true;
+      wants_capture = true;
       if (window != nullptr) SDL_SetWindowRelativeMouseMode(window, true);
     }
     if (input.resized && !renderer.recreate_swapchain())
@@ -368,10 +385,12 @@ int main(int argc, char** argv) {
       facile::renderer::Camera camera;
       camera.x = static_cast<float>(snapshot->player.position.x);
       camera.z = static_cast<float>(snapshot->player.position.z);
-      camera.y = static_cast<float>(snapshot->player.position.y);
+      camera.y = static_cast<float>(snapshot->player.position.y) + 1.62F;
       camera.yaw = snapshot->player.yaw;
+      camera.pitch = snapshot->player.pitch;
       camera.zoom = 64.0F;
       camera.view_distance = 192.0F;
+      camera.fov_y_degrees = 70.0F;
 
       const float aspect = renderer.height() > 0 ? static_cast<float>(renderer.width()) /
                                                        static_cast<float>(renderer.height())

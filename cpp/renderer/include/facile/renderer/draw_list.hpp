@@ -33,8 +33,10 @@ struct Camera {
   float z = 0.0F;
   float y = 64.0F;
   float yaw = 0.0F;
-  float zoom = 32.0F;           // vertical half-extent in world blocks
+  float pitch = 0.0F;
+  float zoom = 32.0F;           // top-down vertical half-extent in world blocks
   float view_distance = 128.0F; // world-space cull distance
+  float fov_y_degrees = 70.0F;
 };
 
 struct DrawList {
@@ -135,45 +137,78 @@ namespace detail {
     float depth = 0.0F;
   };
 
-  const float safe_zoom = camera.zoom > 1.0F ? camera.zoom : 32.0F;
   const float safe_aspect = aspect > 0.01F ? aspect : 1.0F;
-  const float c = std::cos(camera.yaw);
-  const float s = std::sin(camera.yaw);
+  const float fov_y = std::clamp(camera.fov_y_degrees, 20.0F, 120.0F) * 3.14159265358979323846F / 180.0F;
+  const float tan_half_fov = std::tan(fov_y * 0.5F);
+  const float safe_tan = tan_half_fov > 0.001F ? tan_half_fov : 0.5773503F;
+  const float cy = std::cos(camera.yaw);
+  const float sy = std::sin(camera.yaw);
+  const float cp = std::cos(camera.pitch);
+  const float sp = std::sin(camera.pitch);
+  const float fx = sy * cp;
+  const float fy = -sp;
+  const float fz = cy * cp;
+  const float rxv = cy;
+  const float rzv = -sy;
+  const float uxv = -sy * sp;
+  const float uyv = cp;
+  const float uzv = -cy * sp;
+  const float near_plane = 0.15F;
   const float max_distance_sq = camera.view_distance * camera.view_distance;
 
   std::vector<Triangle> triangles;
   for (const ChunkView& chunk : chunks) {
     if (chunk.mesh.size() < 3U)
       continue;
-    const float dx = static_cast<float>(chunk.x) * 16.0F + 8.0F - camera.x;
-    const float dz = static_cast<float>(chunk.z) * 16.0F + 8.0F - camera.z;
-    if (dx * dx + dz * dz > max_distance_sq)
+    const float cx = static_cast<float>(chunk.x) * 16.0F + 8.0F - camera.x;
+    const float cz = static_cast<float>(chunk.z) * 16.0F + 8.0F - camera.z;
+    if (cx * cx + cz * cz > max_distance_sq)
       continue;
+
+    struct ViewVert {
+      float x = 0.0F, y = 0.0F, z = 0.0F, r = 0.0F, g = 0.0F, b = 0.0F;
+    };
+    const auto to_view = [&](const facile::core::TerrainVertex& v) {
+      const float wx = v.x - camera.x;
+      const float wy = v.y - camera.y;
+      const float wz = v.z - camera.z;
+      return ViewVert{wx * rxv + wz * rzv, wx * uxv + wy * uyv + wz * uzv,
+                      wx * fx + wy * fy + wz * fz, v.r, v.g, v.b};
+    };
+    const auto project_view = [&](const ViewVert& v) {
+      const float ndc_x = (v.x / v.z) / (safe_tan * safe_aspect);
+      const float ndc_y = -(v.y / v.z) / safe_tan;
+      return Projected{{{ndc_x, ndc_y}, {v.r, v.g, v.b}}, v.z};
+    };
+    const auto clip_near = [&](std::array<ViewVert, 3> in, std::array<ViewVert, 4>& out) {
+      std::size_t out_count = 0;
+      auto inside = [&](const ViewVert& v) { return v.z >= near_plane; };
+      auto intersect = [&](const ViewVert& a, const ViewVert& b) {
+        const float t = (near_plane - a.z) / (b.z - a.z);
+        return ViewVert{a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, near_plane,
+                        a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t};
+      };
+      for (std::size_t e = 0; e < 3; ++e) {
+        const ViewVert& cur = in[e];
+        const ViewVert& nxt = in[(e + 1) % 3];
+        const bool cur_in = inside(cur);
+        const bool nxt_in = inside(nxt);
+        if (cur_in && nxt_in) {
+          if (out_count < 4) out[out_count++] = nxt;
+        } else if (cur_in && !nxt_in) {
+          if (out_count < 4) out[out_count++] = intersect(cur, nxt);
+        } else if (!cur_in && nxt_in) {
+          if (out_count < 4) out[out_count++] = intersect(cur, nxt);
+          if (out_count < 4) out[out_count++] = nxt;
+        }
+      }
+      return out_count;
+    };
 
     for (std::size_t i = 0; i + 2U < chunk.mesh.size(); i += 3U) {
       const auto& a = chunk.mesh[i];
       const auto& b = chunk.mesh[i + 1U];
       const auto& d = chunk.mesh[i + 2U];
-
-      const auto project = [&](const facile::core::TerrainVertex& v) {
-        const float wx = v.x - camera.x;
-        const float wz = v.z - camera.z;
-        const float wy = v.y - camera.y;
-        const float rx = wx * c - wz * s;
-        const float rz = wx * s + wz * c;
-        return Projected{
-            {{rx / (safe_zoom * safe_aspect), (rz - wy * 0.75F) / safe_zoom}, {v.r, v.g, v.b}}, rz};
-      };
-      std::array<Projected, 3> projected{{project(a), project(b), project(d)}};
-      const bool outside_x =
-          std::all_of(projected.begin(), projected.end(),
-                      [](const Projected& p) { return std::abs(p.vertex.position[0]) > 1.0F; });
-      const bool outside_y =
-          std::all_of(projected.begin(), projected.end(),
-                      [](const Projected& p) { return std::abs(p.vertex.position[1]) > 1.0F; });
-      if (outside_x || outside_y)
-        continue;
-
       const float ux = b.x - a.x;
       const float uy = b.y - a.y;
       const float uz = b.z - a.z;
@@ -183,21 +218,40 @@ namespace detail {
       const float nx = uy * vz - uz * vy;
       const float ny = uz * vx - ux * vz;
       const float nz = ux * vy - uy * vx;
-      const float length = std::sqrt(nx * nx + ny * ny + nz * nz);
+      const float nlen = std::sqrt(nx * nx + ny * ny + nz * nz);
       const float shade =
-          0.55F + 0.45F * (length > 0.0F ? std::clamp(std::abs(ny) / length, 0.0F, 1.0F) : 0.0F);
-      for (Projected& p : projected) {
-        p.vertex.color[0] *= shade;
-        p.vertex.color[1] *= shade;
-        p.vertex.color[2] *= shade;
-      }
+          0.55F + 0.45F * (nlen > 0.0F ? std::clamp(std::abs(ny) / nlen, 0.0F, 1.0F) : 0.0F);
 
-      triangles.push_back(Triangle{
-          projected, (projected[0].depth + projected[1].depth + projected[2].depth) / 3.0F});
+      std::array<ViewVert, 4> clipped{};
+      const std::size_t count = clip_near({to_view(a), to_view(b), to_view(d)}, clipped);
+      if (count < 3)
+        continue;
+
+      const auto emit = [&](const ViewVert& v0, const ViewVert& v1, const ViewVert& v2) {
+        std::array<Projected, 3> projected{{project_view(v0), project_view(v1), project_view(v2)}};
+        const bool outside_x =
+            std::all_of(projected.begin(), projected.end(),
+                        [](const Projected& p) { return std::abs(p.vertex.position[0]) > 1.2F; });
+        const bool outside_y =
+            std::all_of(projected.begin(), projected.end(),
+                        [](const Projected& p) { return std::abs(p.vertex.position[1]) > 1.2F; });
+        if (outside_x || outside_y)
+          return;
+        for (Projected& p : projected) {
+          p.vertex.color[0] *= shade;
+          p.vertex.color[1] *= shade;
+          p.vertex.color[2] *= shade;
+        }
+        triangles.push_back(Triangle{
+            projected, (projected[0].depth + projected[1].depth + projected[2].depth) / 3.0F});
+      };
+      emit(clipped[0], clipped[1], clipped[2]);
+      if (count == 4)
+        emit(clipped[0], clipped[2], clipped[3]);
     }
   }
 
-  // Painter's algorithm: larger rotated Z is farther from the camera.
+  // Painter's algorithm: larger view-space Z is farther from the camera.
   std::stable_sort(triangles.begin(), triangles.end(),
                    [](const Triangle& a, const Triangle& b) { return a.depth > b.depth; });
 

@@ -81,15 +81,15 @@ int main() {
   }
 
   {
-    const auto quad = [](float y, float red) {
+    const auto quad = [](float x0, float z0, float y, float red) {
       std::vector<facile::core::TerrainVertex> mesh;
       const std::array<std::array<float, 3>, 6> points{{
-          {{0.0F, y, 0.0F}},
-          {{16.0F, y, 0.0F}},
-          {{16.0F, y, 16.0F}},
-          {{0.0F, y, 0.0F}},
-          {{16.0F, y, 16.0F}},
-          {{0.0F, y, 16.0F}},
+          {{x0, y, z0}},
+          {{x0 + 16.0F, y, z0}},
+          {{x0 + 16.0F, y, z0 + 16.0F}},
+          {{x0, y, z0}},
+          {{x0 + 16.0F, y, z0 + 16.0F}},
+          {{x0, y, z0 + 16.0F}},
       }};
       for (const auto& p : points) {
         mesh.push_back({p[0], p[1], p[2], red, 0.5F, 0.25F});
@@ -97,18 +97,20 @@ int main() {
       return mesh;
     };
 
-    const auto far_mesh = quad(80.0F, 1.0F);
-    const auto near_mesh = quad(60.0F, 0.1F);
+    // Place quads centered in front of a perspective camera so they are fully
+    // inside the frustum and not clipped by the near plane.
+    const auto far_mesh = quad(-8.0F, 32.0F, 80.0F, 1.0F);
+    const auto near_mesh = quad(-8.0F, 16.0F, 60.0F, 0.1F);
     const std::vector<facile::renderer::ChunkView> terrain{
-        {0, 1, 0, 80.0F,
+        {0, 2, 0, 80.0F,
          std::span<const facile::core::TerrainVertex>(far_mesh.data(), far_mesh.size())},
-        {0, 0, 0, 60.0F,
+        {0, 1, 0, 60.0F,
          std::span<const facile::core::TerrainVertex>(near_mesh.data(), near_mesh.size())},
     };
     facile::renderer::Camera terrain_camera;
-    terrain_camera.zoom = 64.0F;
-    terrain_camera.view_distance = 192.0F;
     terrain_camera.y = 64.0F;
+    terrain_camera.view_distance = 192.0F;
+    terrain_camera.fov_y_degrees = 70.0F;
 
     const auto projected = facile::renderer::build_terrain_draw_list(terrain, terrain_camera, 1.0F);
     if (projected.vertex_count() != 12) {
@@ -116,13 +118,15 @@ int main() {
                 << " vertices\n";
       return 8;
     }
+    // Painter's algorithm emits far geometry first.
     if (!(projected.vertices.front().color[0] > projected.vertices.back().color[0])) {
       std::cerr << "terrain triangles are not sorted far-to-near\n";
       return 9;
     }
+    // Higher surface (y=80, above camera y=64) should project above lower (y=60).
     bool higher_surface = false;
     for (const auto& vertex : projected.vertices) {
-      if (near(vertex.color[0], 1.0F) && vertex.position[1] < 0.1F)
+      if (near(vertex.color[0], 1.0F) && vertex.position[1] < 0.0F)
         higher_surface = true;
     }
     if (!higher_surface) {
