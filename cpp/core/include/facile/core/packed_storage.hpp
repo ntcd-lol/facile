@@ -1,11 +1,43 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 #include <stdexcept>
 #include <vector>
 
 namespace facile::core {
+
+// One entry's word and bit shift.
+struct Slot {
+  std::size_t word = 0;
+  std::uint32_t shift = 0;
+};
+
+// A run of entries stride apart sharing bit shift; write_back walks down.
+class WordRun {
+public:
+  WordRun(std::vector<std::uint64_t>& words, std::size_t word, std::size_t step, std::uint32_t shift,
+          std::uint64_t keep, std::uint64_t value)
+      : words_(words), word_(word), step_(step), shift_(shift), keep_(keep), value_(value) {}
+
+  std::uint32_t write_back() {
+    word_ -= step_;
+    auto& cell = words_[word_];
+    const std::uint32_t old = static_cast<std::uint32_t>((cell & ~keep_) >> shift_);
+    cell = (cell & keep_) | value_;
+    return old;
+  }
+
+private:
+  std::vector<std::uint64_t>& words_;
+  std::size_t word_;
+  std::size_t step_;
+  std::uint32_t shift_;
+  std::uint64_t keep_;
+  std::uint64_t value_;
+};
 
 // Palette indices packed into padded 64-bit words (values never span longs), ported from Horizon's storage.rs PackedStorage.
 class PackedStorage {
@@ -77,6 +109,29 @@ public:
     unpack_into(values);
     return values;
   }
+
+  [[nodiscard]] Slot slot_of(std::size_t index) const {
+    const auto [word, shift] = slot(index);
+    return Slot{word, shift};
+  }
+
+  [[nodiscard]] std::uint32_t read_at(Slot slot) const { return static_cast<std::uint32_t>((words_[slot.word] >> slot.shift) & mask_); }
+
+  std::uint32_t write_at(Slot slot, std::uint32_t value) {
+    auto& word = words_[slot.word];
+    const std::uint32_t old = static_cast<std::uint32_t>((word >> slot.shift) & mask_);
+    word = (word & ~(mask_ << slot.shift)) | (static_cast<std::uint64_t>(value) << slot.shift);
+    return old;
+  }
+
+  [[nodiscard]] bool fixed_shift(std::size_t stride) const { return stride % per_word_ == 0; }
+
+  WordRun word_run(std::size_t index, std::size_t stride, std::uint32_t value) {
+    const auto [word, shift] = slot(index);
+    return WordRun(words_, word, stride / per_word_, shift, ~(mask_ << shift), static_cast<std::uint64_t>(value) << shift);
+  }
+
+  [[nodiscard]] std::size_t heap_bytes() const { return words_.size() * sizeof(std::uint64_t); }
 
   void unpack_into(std::vector<std::uint32_t>& out) const {
     out.clear();

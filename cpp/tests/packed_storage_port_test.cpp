@@ -32,6 +32,15 @@ int main() {
   if (storage_len(1, 64) != 1) return 1;
   if (ceil_log2(1) != 0 || ceil_log2(2) != 1 || ceil_log2(3) != 2 || ceil_log2(4) != 2 || ceil_log2(5) != 3) return 1;
 
+  // Slot + WordRun parity (ported Rust tests).
+  {
+    PackedStorage slotted = PackedStorage::create(4, 256);
+    Slot slot = slotted.slot_of(10);
+    slotted.write_at(slot, 7);
+    if (slotted.read_at(slot) != 7 || slotted.read(10) != 7) { std::cerr << "slot\n"; return 1; }
+  }
+  if (!PackedStorage::create(4, 256).fixed_shift(256)) { std::cerr << "fixed_shift\n"; return 1; }
+
   // from_words length validation.
   try { PackedStorage::from_words(4, 16, std::vector<std::uint64_t>{}); std::cerr << "from_words len\n"; return 1; }
   catch (const std::invalid_argument&) {}
