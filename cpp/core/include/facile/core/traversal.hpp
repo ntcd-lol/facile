@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <optional>
 #include <stdexcept>
+#include <string>
+#include <utility>
 
 #include "facile/core/block_box_iter.hpp"
 #include "facile/core/jmath.hpp"
@@ -11,6 +13,15 @@
 namespace facile::core {
 
 enum class TraversalError { NonFinite, VisitLimit, InvalidBounds };
+
+// Result akin to Rust Result<Option<T>, TraversalError>.
+template <class T>
+struct TraversalResult {
+  std::optional<T> value;        // hit result (if visitor returned)
+  bool miss = true;              // no hit / exhausted
+  std::optional<TraversalError> error;
+  [[nodiscard]] bool has_value() const { return value.has_value(); }
+};
 
 // Ordered block visits for a finite ray, ported from horizon-core geometry::traverse_blocks.
 template <class T, class Visitor>
@@ -48,6 +59,19 @@ std::optional<T> traverse_blocks(const Vec3& start, const Vec3& end, std::size_t
     else axis = boundary[1] < boundary[2] ? 1 : 2;
     position[axis] = static_cast<std::int32_t>(static_cast<std::uint32_t>(position[axis]) + static_cast<std::uint32_t>(sign[axis]));
     boundary[axis] += step[axis];
+  }
+}
+
+// Result-returning variant matching Rust `traverse_blocks -> Result<Option<T>, TraversalError>`.
+template <class T, class Visitor>
+TraversalResult<T> traverse_blocks_result(const Vec3& start, const Vec3& end, std::size_t max_visits, Visitor&& visitor) {
+  try {
+    auto v = traverse_blocks<T>(start, end, max_visits, std::forward<Visitor>(visitor));
+    TraversalResult<T> r; r.value = v; r.miss = !v.has_value(); r.error = std::nullopt; return r;
+  } catch (const std::invalid_argument& e) {
+    TraversalResult<T> r; r.miss = true;
+    r.error = std::string(e.what()).find("visit limit") != std::string::npos ? TraversalError::VisitLimit : TraversalError::NonFinite;
+    return r;
   }
 }
 
