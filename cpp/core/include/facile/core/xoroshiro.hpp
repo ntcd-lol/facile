@@ -17,6 +17,8 @@ inline constexpr std::uint64_t mix_stafford13(std::uint64_t value) {
   return value ^ (value >> 31);
 }
 
+class XoroshiroPositionalRandom;
+
 // Java/vanilla Xoroshiro128++ ported from Horizon's XoroshiroRandom.
 class XoroshiroRandom {
 public:
@@ -82,6 +84,8 @@ public:
     return XoroshiroRandom::from_state(lo, hi);
   }
 
+  [[nodiscard]] XoroshiroPositionalRandom fork_positional();
+
 private:
   [[nodiscard]] static std::uint64_t rotl(std::uint64_t v, unsigned n) { return (v << n) | (v >> (64 - n)); }
 
@@ -112,5 +116,11 @@ private:
   std::uint64_t lo_ = 0;
   std::uint64_t hi_ = 0;
 };
+
+inline XoroshiroPositionalRandom XoroshiroRandom::fork_positional() {
+  const auto lo = static_cast<std::uint64_t>(next_long());
+  const auto hi = static_cast<std::uint64_t>(next_long());
+  return XoroshiroPositionalRandom(lo, hi);
+}
 
 } // namespace facile::core

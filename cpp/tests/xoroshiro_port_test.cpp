@@ -24,6 +24,11 @@ int main() {
   auto forked = d.fork();
   auto forked_ref = d_ref.fork();
   if (forked.next_long() != forked_ref.next_long()) { std::cerr << "fork\n"; return 1; }
+  // fork_positional (ported Rust RandomSource::fork_positional).
+  XoroshiroRandom fp(42), fp_ref(42);
+  auto pos_a = fp.fork_positional();
+  auto pos_b = fp_ref.fork_positional();
+  if (pos_a.at(BlockPos{0,0,0}).next_long() != pos_b.at(BlockPos{0,0,0}).next_long()) { std::cerr << "fork_positional\n"; return 1; }
   // Positional + hash-derived.
   XoroshiroPositionalRandom pos(0,0);
   auto p1 = pos.at(BlockPos{0,0,0});

@@ -29,6 +29,8 @@ inline double marsaglia_polar(std::optional<double>& cache, auto&& next_double) 
   }
 }
 
+class LegacyPositionalRandom;
+
 // Java Edition LegacyRandom (LCG), ported from Horizon's horizon-core random.
 class LegacyRandom {
 public:
@@ -90,6 +92,8 @@ public:
   }
 
   [[nodiscard]] LegacyRandom fork() { return LegacyRandom(next_long()); }
+  // Rust RandomSource::fork_positional for LegacyRandom.
+  [[nodiscard]] LegacyPositionalRandom fork_positional();
 
   void consume_count(std::int32_t count) {
     for (std::int32_t i = 0; i < count; ++i) next_int();
@@ -156,5 +160,7 @@ private:
   std::int64_t seed_ = 0;
   std::uint64_t base_ = 0;
 };
+
+inline LegacyPositionalRandom LegacyRandom::fork_positional() { return LegacyPositionalRandom(next_long()); }
 
 } // namespace facile::core
