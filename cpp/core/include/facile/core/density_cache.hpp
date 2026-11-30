@@ -1,5 +1,6 @@
 #pragma once
 
+#include "facile/core/density_common.hpp"
 #include "facile/core/position.hpp"
 
 #include <algorithm>
@@ -79,13 +80,13 @@ struct SampleValueResult {
 namespace detail {
 
 [[nodiscard]] constexpr std::int32_t wrapping_add(std::int32_t a, std::int32_t b) noexcept {
-  return std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(a) + static_cast<std::uint32_t>(b));
+  return density_detail::wrapping_add(a, b);
 }
 [[nodiscard]] constexpr std::int32_t wrapping_sub(std::int32_t a, std::int32_t b) noexcept {
-  return std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(a) - static_cast<std::uint32_t>(b));
+  return density_detail::wrapping_sub(a, b);
 }
 [[nodiscard]] constexpr std::int32_t wrapping_mul(std::int32_t a, std::int32_t b) noexcept {
-  return std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(a) * static_cast<std::uint32_t>(b));
+  return density_detail::wrapping_mul(a, b);
 }
 
 } // namespace detail

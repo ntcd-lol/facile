@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "facile/core/block_box_iter.hpp" // Axis (Rust: #[repr(usize)] Axis)
+#include "facile/core/density_common.hpp"
 
 namespace facile::core {
 
@@ -29,22 +30,7 @@ enum class DensityError : std::uint8_t {
   return {};
 }
 
-namespace density_detail {
-
-// Rust's wrapping_* on i32: compute in u32, then reinterpret the object representation.
-[[nodiscard]] constexpr std::int32_t wrapping_add(std::int32_t a, std::int32_t b) noexcept {
-  return std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(a) + static_cast<std::uint32_t>(b));
-}
-
-[[nodiscard]] constexpr std::int32_t wrapping_sub(std::int32_t a, std::int32_t b) noexcept {
-  return std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(a) - static_cast<std::uint32_t>(b));
-}
-
-[[nodiscard]] constexpr std::int32_t wrapping_mul(std::int32_t a, std::int32_t b) noexcept {
-  return std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(a) * static_cast<std::uint32_t>(b));
-}
-
-} // namespace density_detail
+// wrapping helpers provided by facile/core/density_common.hpp (density_detail)
 
 struct DensityVolumeResult;
 

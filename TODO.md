@@ -111,7 +111,7 @@
 19. ~~**Add perspective 3D terrain projection with pitch and near-plane clipping.**~~ ✅ (CPU perspective projection in `build_terrain_draw_list`, camera pitch/FOV/eye height, near-plane clipping, updated draw_list test)
 20. ~~**Move terrain rendering to GPU.**~~ ✅ (3D world-space `DrawVertex`, GLSL vertex shader MVP push constant, Vulkan depth buffer/render-pass/pipeline depth test, CPU only does chunk cull+face shading; top-down debug draw uses identity MVP)
 21. ~~**Add in-game pause menu.**~~ ✅ (Esc in captured play opens pause overlay with Back to Game/Quit Game, focus-loss regrab respects pause, HUD indicates pause state)
-22. **Consolidate the remaining duplicated density/volume support headers** into shared core modules, then continue parity probes for the full vanilla density graph. Audio, full networking, save parity, GPU lighting/shadows/chunk meshing, options/keybind screens, and windowed interaction parity remain TODO.
+22. **Consolidate the remaining duplicated density/volume support headers** into shared core modules *(in progress: added `facile/core/density_common.hpp` and deduped wrapping/java math helpers in arithmetic/cache/interpolation/noise_volume; DensityVolume/SampleError type unification still pending)*, then continue parity probes for the full vanilla density graph. Audio, full networking, save parity, GPU lighting/shadows/chunk meshing, options/keybind screens, and windowed interaction parity remain TODO.
 
 ---
 *This is an AI-assisted rewrite plan. Validate each milestone against Horizon's behavior and project constraints before relying on it for releases.*

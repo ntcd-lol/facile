@@ -1,6 +1,5 @@
 #pragma once
 
-#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -8,42 +7,23 @@
 #include <optional>
 #include <span>
 
-#include "facile/core/jmath.hpp"
+#include "facile/core/density_common.hpp"
 
 namespace facile::core {
 
 // Java returns 1 for a zero exponent regardless of the base, even a signaling NaN.
 [[nodiscard]] inline double java_power(double base, double exponent) {
-  if (exponent == 0.0) return 1.0;
-  if (std::isnan(exponent) || (std::abs(base) == 1.0 && std::isinf(exponent))) {
-    return std::numeric_limits<double>::quiet_NaN();
-  }
-  return jmath::pow(base, exponent);
+  return density_detail::java_power(base, exponent);
 }
 
-[[nodiscard]] inline float java_min(float a, float b) {
-  if (std::isnan(a) || std::isnan(b)) return std::numeric_limits<float>::quiet_NaN();
-  if (a == 0.0f && b == 0.0f) {
-    // Java Math.min merges the signs of two zeros; the OR keeps -0.0 if either operand has it.
-    return std::bit_cast<float>(std::bit_cast<std::uint32_t>(a) | std::bit_cast<std::uint32_t>(b));
-  }
-  return a <= b ? a : b;
-}
+[[nodiscard]] inline float java_min(float a, float b) { return density_detail::java_min(a, b); }
 
-[[nodiscard]] inline float java_max(float a, float b) {
-  if (std::isnan(a) || std::isnan(b)) return std::numeric_limits<float>::quiet_NaN();
-  if (a == 0.0f && b == 0.0f) {
-    // Java Math.max merges the signs of two zeros; the AND keeps +0.0 unless both are negative.
-    return std::bit_cast<float>(std::bit_cast<std::uint32_t>(a) & std::bit_cast<std::uint32_t>(b));
-  }
-  return a >= b ? a : b;
-}
+[[nodiscard]] inline float java_max(float a, float b) { return density_detail::java_max(a, b); }
 
 namespace detail {
 
 [[nodiscard]] inline float density_clamp(float value, float lo, float hi) {
-  if (value < lo) return lo;
-  return java_min(value, hi);
+  return density_detail::density_clamp(value, lo, hi);
 }
 
 }  // namespace detail

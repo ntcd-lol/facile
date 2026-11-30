@@ -5,6 +5,8 @@
 
 #include <algorithm>
 #include <array>
+
+#include "facile/core/density_common.hpp"
 #include <bit>
 #include <cstddef>
 #include <cstdint>
@@ -101,13 +103,13 @@ DensityResult<void> discard_value(DensityResult<T> result) {
 namespace detail {
 
 inline std::int32_t wrapping_add(std::int32_t a, std::int32_t b) {
-  return std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(a) + static_cast<std::uint32_t>(b));
+  return density_detail::wrapping_add(a, b);
 }
 inline std::int32_t wrapping_sub(std::int32_t a, std::int32_t b) {
-  return std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(a) - static_cast<std::uint32_t>(b));
+  return density_detail::wrapping_sub(a, b);
 }
 inline std::int32_t wrapping_mul(std::int32_t a, std::int32_t b) {
-  return std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(a) * static_cast<std::uint32_t>(b));
+  return density_detail::wrapping_mul(a, b);
 }
 inline std::int32_t wrapping_neg(std::int32_t value) {
   return std::bit_cast<std::int32_t>(0u - static_cast<std::uint32_t>(value));
