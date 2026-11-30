@@ -104,6 +104,17 @@ public:
     return old; // Global
   }
 
+  // get_run: entries start..start+out.size, palette matched once.
+  void get_run(std::size_t start, std::vector<std::uint32_t>& out) const {
+    if (auto* s = std::get_if<Single>(&palette_)) { std::fill(out.begin(), out.end(), s->value); return; }
+    for (std::size_t k = 0; k < out.size(); ++k) out[k] = get(start + k);
+  }
+
+  // Whether stored the same way (bits, palette, words).
+  [[nodiscard]] bool same_storage(const PalettedContainer& other) const {
+    return bits_ == other.bits_ && palette_ == other.palette_ && words_ == other.words_;
+  }
+
   // Whether every entry equals `value`.
   [[nodiscard]] bool is_uniform(std::uint32_t value) const {
     const std::size_t n = strategy_.entries();
@@ -297,9 +308,9 @@ public:
   }
 
 private:
-  struct Single { std::uint32_t value = 0; };
-  struct List { std::vector<std::uint32_t> values; };
-  struct Global {};
+  struct Single { std::uint32_t value = 0; friend constexpr bool operator==(const Single&, const Single&) = default; };
+  struct List { std::vector<std::uint32_t> values; friend bool operator==(const List&, const List&) = default; };
+  struct Global { friend constexpr bool operator==(const Global&, const Global&) = default; };
   using Palette = std::variant<Single, List, Global>;
 
   [[nodiscard]] static std::uint64_t mask(std::size_t bits) { return bits == 0 ? 0 : ((1ULL << bits) - 1ULL); }
