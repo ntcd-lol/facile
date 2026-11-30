@@ -16,6 +16,9 @@ int main() {
   auto nbt = c.to_nbt();
   auto back = SavedPalettedContainer::from_nbt(nbt, 16, 4);
   if (back.get(0) != stone || back.get(15) != air) { std::cerr << "roundtrip\n"; return 1; }
+  // compact rebuild minimal palette preserving values.
+  back.compact();
+  if (back.get(0) != stone || back.get(15) != air) { std::cerr << "compact\n"; return 1; }
   std::cout << "ok\n";
   return 0;
 }

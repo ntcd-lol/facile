@@ -83,6 +83,16 @@ public:
     return old;
   }
 
+  // Rebuild a minimal palette in first-use order, preserving every entry.
+  void compact() {
+    std::vector<Tag> values; values.reserve(entries_);
+    for (std::size_t i = 0; i < entries_; ++i) values.push_back(get(i));
+    Compound extra = std::move(extra_);
+    *this = uniform(values[0], entries_, min_bits_);
+    for (std::size_t i = 0; i < values.size(); ++i) set(i, values[i]);
+    extra_ = std::move(extra);
+  }
+
   Tag to_nbt() const {
     Compound map = extra_;
     // re-pack first-use order palette.
