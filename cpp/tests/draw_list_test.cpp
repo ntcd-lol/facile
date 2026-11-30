@@ -39,8 +39,8 @@ int main() {
   const float expected_b = 0.28F + (static_cast<float>((kNearHash >> 24) & 0xFFU) / 255.0F) * 0.45F;
   if (!near(first.color[0], expected_r) || !near(first.color[1], expected_g) ||
       !near(first.color[2], expected_b)) {
-    std::cerr << "nearest chunk color mismatch: got " << first.color[0] << "," << first.color[1] << ","
-              << first.color[2] << " expected " << expected_r << "," << expected_g << ","
+    std::cerr << "nearest chunk color mismatch: got " << first.color[0] << "," << first.color[1]
+              << "," << first.color[2] << " expected " << expected_r << "," << expected_g << ","
               << expected_b << "\n";
     return 2;
   }
@@ -57,7 +57,8 @@ int main() {
     return 7;
   }
 
-  const float first_quad_center_x = (list.vertices[0].position[0] + list.vertices[1].position[0]) * 0.5F;
+  const float first_quad_center_x =
+      (list.vertices[0].position[0] + list.vertices[1].position[0]) * 0.5F;
   const float second_quad_center_x =
       (list.vertices[6].position[0] + list.vertices[7].position[0]) * 0.5F;
   if (!(first_quad_center_x < second_quad_center_x)) {
@@ -66,13 +67,67 @@ int main() {
   }
 
   const auto repeated = facile::renderer::build_draw_list(chunks, camera, 1.0F);
-  if (repeated.vertex_count() != list.vertex_count()) return 4;
+  if (repeated.vertex_count() != list.vertex_count())
+    return 4;
   for (std::size_t i = 0; i < list.vertices.size(); ++i) {
     for (int j = 0; j < 2; ++j) {
-      if (!near(list.vertices[i].position[j], repeated.vertices[i].position[j])) return 5;
+      if (!near(list.vertices[i].position[j], repeated.vertices[i].position[j]))
+        return 5;
     }
     for (int j = 0; j < 3; ++j) {
-      if (!near(list.vertices[i].color[j], repeated.vertices[i].color[j])) return 6;
+      if (!near(list.vertices[i].color[j], repeated.vertices[i].color[j]))
+        return 6;
+    }
+  }
+
+  {
+    const auto quad = [](float y, float red) {
+      std::vector<facile::core::TerrainVertex> mesh;
+      const std::array<std::array<float, 3>, 6> points{{
+          {{0.0F, y, 0.0F}},
+          {{16.0F, y, 0.0F}},
+          {{16.0F, y, 16.0F}},
+          {{0.0F, y, 0.0F}},
+          {{16.0F, y, 16.0F}},
+          {{0.0F, y, 16.0F}},
+      }};
+      for (const auto& p : points) {
+        mesh.push_back({p[0], p[1], p[2], red, 0.5F, 0.25F});
+      }
+      return mesh;
+    };
+
+    const auto far_mesh = quad(80.0F, 1.0F);
+    const auto near_mesh = quad(60.0F, 0.1F);
+    const std::vector<facile::renderer::ChunkView> terrain{
+        {0, 1, 0, 80.0F,
+         std::span<const facile::core::TerrainVertex>(far_mesh.data(), far_mesh.size())},
+        {0, 0, 0, 60.0F,
+         std::span<const facile::core::TerrainVertex>(near_mesh.data(), near_mesh.size())},
+    };
+    facile::renderer::Camera terrain_camera;
+    terrain_camera.zoom = 64.0F;
+    terrain_camera.view_distance = 192.0F;
+    terrain_camera.y = 64.0F;
+
+    const auto projected = facile::renderer::build_terrain_draw_list(terrain, terrain_camera, 1.0F);
+    if (projected.vertex_count() != 12) {
+      std::cerr << "expected two projected quads, got " << projected.vertex_count()
+                << " vertices\n";
+      return 8;
+    }
+    if (!(projected.vertices.front().color[0] > projected.vertices.back().color[0])) {
+      std::cerr << "terrain triangles are not sorted far-to-near\n";
+      return 9;
+    }
+    bool higher_surface = false;
+    for (const auto& vertex : projected.vertices) {
+      if (near(vertex.color[0], 1.0F) && vertex.position[1] < 0.1F)
+        higher_surface = true;
+    }
+    if (!higher_surface) {
+      std::cerr << "raised terrain did not project above the lower surface\n";
+      return 10;
     }
   }
 

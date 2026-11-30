@@ -22,12 +22,12 @@ namespace facile::server {
 class IntegratedServer {
 public:
   struct Config {
-    std::size_t worker_threads = 0;                 // 0 => auto
-    std::uint64_t max_ticks = 0;                    // 0 => run until stop()
-    std::chrono::milliseconds tick_interval{50};    // 20 TPS by default
+    std::size_t worker_threads = 0;              // 0 => auto
+    std::uint64_t max_ticks = 0;                 // 0 => run until stop()
+    std::chrono::milliseconds tick_interval{50}; // 20 TPS by default
     std::int64_t seed = 1;
-    std::int32_t view_distance = 2;                 // chunk radius used by the vertical slice
-    std::size_t max_pending_commands = 256;         // 0 => unbounded
+    std::int32_t view_distance = 2;         // chunk radius used by the vertical slice
+    std::size_t max_pending_commands = 256; // 0 => unbounded
   };
 
   using SnapshotPtr = std::shared_ptr<const WorldSnapshot>;
@@ -51,13 +51,18 @@ public:
   [[nodiscard]] SnapshotPtr latest_snapshot() { return snapshots_.latest(); }
   [[nodiscard]] LocalPlayer& player() { return player_; }
   [[nodiscard]] const LocalPlayer& player() const { return player_; }
-  [[nodiscard]] std::uint64_t state_hash() const { return state_hash_.load(std::memory_order_acquire); }
-  [[nodiscard]] std::uint64_t commands_drained() const { return commands_drained_.load(std::memory_order_relaxed); }
+  [[nodiscard]] std::uint64_t state_hash() const {
+    return state_hash_.load(std::memory_order_acquire);
+  }
+  [[nodiscard]] std::uint64_t commands_drained() const {
+    return commands_drained_.load(std::memory_order_relaxed);
+  }
 
 private:
   struct GeneratedResult {
     ChunkArtifact artifact;
     facile::world::Chunk chunk;
+    facile::world::ChunkMesh mesh;
     bool generated = false;
   };
 

@@ -144,6 +144,17 @@ layer frequencies, amplitudes, point samples and volume samples against
 full Debug suite is 72/72 green, and both offscreen smoke runs still complete
 (`ticks=60 jobs=540 snapshots=60` for four workers).
 
+### 4.3.6 Worker meshes reach the presentation thread (iteration 73)
+
+`facile::core::TerrainVertex` is now the neutral POD shared by world generation,
+authoritative artifacts, snapshots and presentation. Workers still own generation and meshing;
+the controller copies their detached `ChunkMesh` into `ChunkArtifact`, then into the immutable
+`WorldSnapshot`, so the renderer never sees authoritative state. `build_terrain_draw_list` projects
+those worker-generated triangles on the presentation thread with camera yaw/height, face shading
+and painter ordering, replacing the flat hash-coloured chunk tiles in the app. The renderer still
+receives only 2D vertices and has no world dependency. `draw_list_test` pins projection, ordering
+and shading of a raised surface; the full Debug suite and both offscreen smoke runs remain green.
+
 ### 4.4 Memory and safety practices
 
 - Use arenas/pools for per-tick and per-chunk transient allocations; return memory in bulk.

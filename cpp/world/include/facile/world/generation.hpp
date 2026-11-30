@@ -3,6 +3,7 @@
 #include "facile/core/jmath.hpp"
 #include "facile/core/position.hpp"
 #include "facile/core/terrain_density.hpp"
+#include "facile/core/terrain_vertex.hpp"
 #include "facile/core/worldgen.hpp"
 #include "facile/core/xoroshiro.hpp"
 #include "facile/world/chunk.hpp"
@@ -25,14 +26,7 @@ inline constexpr BlockStateId kStoneState = 1;
 inline constexpr BlockStateId kDirtState = 2;
 inline constexpr BlockStateId kGrassState = 3;
 
-struct SurfaceVertex {
-  float x = 0.0F;
-  float y = 0.0F;
-  float z = 0.0F;
-  float r = 0.0F;
-  float g = 0.0F;
-  float b = 0.0F;
-};
+using SurfaceVertex = facile::core::TerrainVertex;
 
 struct ChunkMesh {
   std::vector<SurfaceVertex> vertices;

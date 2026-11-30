@@ -1,5 +1,6 @@
 #pragma once
 
+#include "facile/core/terrain_vertex.hpp"
 #include "facile/core/vec3.hpp"
 #include "facile/world/chunk.hpp"
 
@@ -41,6 +42,7 @@ struct ChunkArtifact {
   double average_height = 0.0;
   std::uint32_t mesh_vertices = 0;
   std::uint64_t mesh_hash = 0;
+  std::vector<facile::core::TerrainVertex> mesh;
 };
 
 struct ChunkSnapshot {
@@ -53,6 +55,7 @@ struct ChunkSnapshot {
   double average_height = 0.0;
   std::uint32_t mesh_vertices = 0;
   std::uint64_t mesh_hash = 0;
+  std::vector<facile::core::TerrainVertex> mesh;
 };
 
 struct WorldSnapshot {
@@ -140,7 +143,8 @@ public:
     pose_.velocity.x += dx * kAcceleration * dt;
     pose_.velocity.z += dz * kAcceleration * dt;
     pose_.velocity.y -= kGravity * dt;
-    if (input.jump && pose_.on_ground) pose_.velocity.y = kJumpSpeed;
+    if (input.jump && pose_.on_ground)
+      pose_.velocity.y = kJumpSpeed;
 
     pose_.position = pose_.position + pose_.velocity * dt;
     if (pose_.position.y <= kGroundY) {

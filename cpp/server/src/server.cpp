@@ -20,11 +20,7 @@ namespace {
 } // namespace
 
 IntegratedServer::IntegratedServer(Config config)
-    : config_(config),
-      world_(),
-      overworld_("overworld"),
-      generator_(config.seed),
-      controller_([&] {
+    : config_(config), world_(), overworld_("overworld"), generator_(config.seed), controller_([&] {
         facile::core::Controller::Config cc;
         cc.worker_threads = config.worker_threads;
         cc.tick_interval = config.tick_interval;
@@ -49,13 +45,15 @@ void IntegratedServer::initialize_chunks() {
 
 void IntegratedServer::start() {
   bool expected = false;
-  if (!started_.compare_exchange_strong(expected, true)) return;
+  if (!started_.compare_exchange_strong(expected, true))
+    return;
 
   facile::core::Controller::TickPhases phases;
 
   phases.pre_tick = [this](std::uint64_t /*tick*/, facile::core::Controller& /*controller*/) {
     commands_.drain([this](SimCommand command) {
-      if (command.sequence < last_command_sequence_) return;
+      if (command.sequence < last_command_sequence_)
+        return;
       last_command_sequence_ = command.sequence;
       input_ = command.input;
       ++commands_drained_;
@@ -91,8 +89,10 @@ void IntegratedServer::start() {
                                          summary.max_height,
                                          summary.average_height,
                                          static_cast<std::uint32_t>(mesh.vertex_count()),
-                                         mesh_hash(mesh)};
+                                         mesh_hash(mesh),
+                                         mesh.vertices};
         result->chunk = std::move(chunk);
+        result->mesh = std::move(mesh);
         result->generated = true;
       });
       pending_artifacts_.push_back(PendingArtifact{pos, i, std::move(result)});
@@ -109,14 +109,13 @@ void IntegratedServer::start() {
     committed.reserve(pending_artifacts_.size());
     for (const PendingArtifact& pending : pending_artifacts_) {
       committed.push_back(pending.result->artifact);
-      if (!pending.result->generated) continue;
+      if (!pending.result->generated)
+        continue;
       overworld_.chunks().put(
-          pending.pos,
-          std::make_shared<facile::world::Chunk>(std::move(pending.result->chunk)));
+          pending.pos, std::make_shared<facile::world::Chunk>(std::move(pending.result->chunk)));
     }
     committed_artifacts_ = std::move(committed);
-    previous_artifacts_ =
-        std::make_shared<const std::vector<ChunkArtifact>>(committed_artifacts_);
+    previous_artifacts_ = std::make_shared<const std::vector<ChunkArtifact>>(committed_artifacts_);
 
     const double dt = std::chrono::duration<double>(config_.tick_interval).count();
     player_.apply(input_, dt);
@@ -141,15 +140,10 @@ void IntegratedServer::start() {
     snapshot.player = player_.pose();
     snapshot.chunks.reserve(committed_artifacts_.size());
     for (const ChunkArtifact& artifact : committed_artifacts_) {
-      snapshot.chunks.push_back(ChunkSnapshot{artifact.x,
-                                              artifact.z,
-                                              artifact.hash,
-                                              artifact.revision,
-                                              artifact.min_height,
-                                              artifact.max_height,
-                                              artifact.average_height,
-                                              artifact.mesh_vertices,
-                                              artifact.mesh_hash});
+      snapshot.chunks.push_back(
+          ChunkSnapshot{artifact.x, artifact.z, artifact.hash, artifact.revision,
+                        artifact.min_height, artifact.max_height, artifact.average_height,
+                        artifact.mesh_vertices, artifact.mesh_hash, artifact.mesh});
     }
     snapshot.state_hash = state_hash_.load(std::memory_order_acquire);
     snapshots_.publish(std::move(snapshot));
