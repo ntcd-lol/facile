@@ -1,8 +1,10 @@
 #pragma once
 
 #include <cstdint>
+#include <iosfwd>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <variant>
 #include <vector>
@@ -75,5 +77,11 @@ struct NamedTag {
   std::string name;
   Tag tag;
 };
+
+// Bootstrap binary NBT IO (big-endian, uncompressed). Full Java string/NaN/canonicalization parity TODO.
+void write_named(std::ostream& out, const NamedTag& named);
+std::optional<NamedTag> read_named(std::istream& in);
+std::vector<std::uint8_t> write_named_bytes(const NamedTag& named);
+std::optional<NamedTag> read_named_bytes(const std::vector<std::uint8_t>& bytes);
 
 } // namespace facile::core::nbt
