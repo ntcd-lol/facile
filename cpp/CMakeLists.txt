@@ -118,4 +118,10 @@ if(FACILE_BUILD_TESTS)
   )
   target_link_libraries(facile_chunk_map_tests PRIVATE facile_world facile_core)
   add_test(NAME chunk_map COMMAND facile_chunk_map_tests)
+
+  add_executable(facile_random_port_tests
+    tests/random_port_test.cpp
+  )
+  target_link_libraries(facile_random_port_tests PRIVATE facile_core)
+  add_test(NAME random_port COMMAND facile_random_port_tests)
 endif()
