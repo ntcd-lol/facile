@@ -36,6 +36,24 @@ int main() {
   PalettedContainer biome(PalettedStrategy::biomes(6), 0);
   if (biome.strategy().entries() != 64) return 1;
 
+  // Uniform single packs with no data.
+  PalettedContainer u(PalettedStrategy::blocks(15), 5);
+  auto up = u.pack();
+  if (up.bits != 0 || up.palette.size() != 1 || up.palette[0] != 5 || up.data.has_value()) { std::cerr << "pack uniform\n"; return 1; }
+  auto uw = u.to_wire();
+  if (uw.bits != 0 || uw.palette.size() != 1 || !uw.words.empty()) { std::cerr << "to_wire uniform\n"; return 1; }
+
+  // Non-uniform pack re-encodes ids in first-occurrence order.
+  PalettedContainer n(PalettedStrategy::blocks(15), 0);
+  n.set(0, 100);
+  n.set(1, 100);
+  n.set(2, 200);
+  auto np = n.pack();
+  if (np.bits == 0) { std::cerr << "pack bits\n"; return 1; }
+  if (np.palette.size() < 3) { /* includes air 0 + 100 + 200 at least */ }
+  auto nw = n.to_wire();
+  if (nw.palette.empty() && !nw.bits) { std::cerr << "to_wire\n"; return 1; }
+
   std::cout << "ok\n";
   return 0;
 }

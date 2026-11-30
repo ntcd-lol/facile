@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <variant>
 #include <vector>
 
@@ -52,6 +53,18 @@ struct PalettedStrategy {
   [[nodiscard]] constexpr bool wire_has_palette(std::uint8_t bits) const { return config(bits).kind != PaletteConfigKind::Global; }
 };
 
+struct WirePalette {
+  std::uint8_t bits = 0;
+  std::vector<std::uint32_t> palette;
+  std::vector<std::uint64_t> words;
+};
+
+struct Packed {
+  std::vector<std::uint32_t> palette;
+  std::uint8_t bits = 0;
+  std::optional<std::vector<std::uint64_t>> data;
+};
+
 class PalettedContainer {
 public:
   PalettedContainer(PalettedStrategy strategy, std::uint32_t value) : strategy_(strategy), bits_(0) { palette_ = Single{value}; }
@@ -86,6 +99,69 @@ public:
     write_word(words_, bits_, i, id);
     if (auto* l = std::get_if<List>(&palette_)) return l->values[old];
     return old; // Global
+  }
+
+  // Whether every entry equals `value`.
+  [[nodiscard]] bool is_uniform(std::uint32_t value) const {
+    const std::size_t n = strategy_.entries();
+    if (n == 0) return true;
+    for (std::size_t i = 0; i < n; ++i) if (get(i) != value) return false;
+    return true;
+  }
+
+  // Whether all entries are equal (returns the value via out).
+  [[nodiscard]] std::optional<std::uint32_t> uniform() const {
+    const std::size_t n = strategy_.entries();
+    if (n == 0) return std::nullopt;
+    const std::uint32_t first = get(0);
+    for (std::size_t i = 1; i < n; ++i) if (get(i) != first) return std::nullopt;
+    return first;
+  }
+
+  // PalettedContainer.write: leading bits byte, palette entries (none for global), raw longs.
+  [[nodiscard]] WirePalette to_wire() const {
+    WirePalette w;
+    w.bits = bits_;
+    if (auto* s = std::get_if<Single>(&palette_)) w.palette.push_back(s->value);
+    else if (auto* l = std::get_if<List>(&palette_)) w.palette = l->values;
+    // Global => empty palette
+    w.words = words_;
+    return w;
+  }
+
+  // PalettedContainer.pack: distinct values in index order, indices re-encoded for saved bit width.
+  [[nodiscard]] Packed pack() const {
+    const std::size_t entries = strategy_.entries();
+    if (auto u = uniform()) return Packed{std::vector<std::uint32_t>{*u}, 0, std::nullopt};
+    std::vector<std::uint32_t> values;
+    unpack(values);
+    // palette_ids: first-occurrence order
+    std::vector<std::uint32_t> palette;
+    std::vector<std::uint32_t> ids;
+    ids.reserve(entries);
+    for (std::uint32_t v : values) {
+      std::size_t id = palette.size();
+      bool found = false;
+      for (std::size_t i = 0; i < palette.size(); ++i) if (palette[i] == v) { id = i; found = true; break; }
+      if (!found) palette.push_back(v);
+      ids.push_back(static_cast<std::uint32_t>(id));
+    }
+    const PaletteConfig cfg = strategy_.config(ceil_log2(palette.size()));
+    std::uint8_t bits = 0;
+    switch (cfg.kind) {
+    case PaletteConfigKind::Single: bits = 0; break;
+    case PaletteConfigKind::List: bits = cfg.bits; break;
+    case PaletteConfigKind::Global: bits = ceil_log2(palette.size()); break;
+    }
+    if (bits == 0) return Packed{palette, 0, std::nullopt};
+    // pack words
+    std::vector<std::uint64_t> words(storage_len(bits, entries), 0);
+    const bool global = cfg.kind == PaletteConfigKind::Global;
+    for (std::size_t i = 0; i < entries; ++i) {
+      const std::uint32_t raw = global ? palette[ids[i]] : ids[i];
+      write_word(words, bits, i, raw);
+    }
+    return Packed{palette, bits, words};
   }
 
   void unpack(std::vector<std::uint32_t>& out) const {
