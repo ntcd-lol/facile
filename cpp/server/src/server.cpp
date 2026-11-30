@@ -18,10 +18,16 @@ void IntegratedServer::start() {
   if (!started_.compare_exchange_strong(expected, true)) return;
   facile::core::Controller::TickPhases phases;
   phases.simulate = [this](std::uint64_t /*tick*/, facile::core::Controller& c) {
-    // Bootstrap: demonstrate controller-owned simulation phase dispatching parallel work.
+    // Controller-owned simulation phase: dispatch parallel chunk work, then tick level state.
     auto group = std::make_shared<facile::core::JobGroup>();
-    c.submit_tracked(group, [] { /* future: chunk/entity/block tick work */ });
+    overworld_.chunks().for_each([&](const facile::world::ChunkMap::ChunkPtr& chunk) {
+      c.submit_tracked(group, [chunk] {
+        // Future: block/entity/random ticks per chunk section.
+        (void)chunk;
+      });
+    });
     group->wait();
+    overworld_.tick();
   };
   controller_.start_phased(std::move(phases));
 }

@@ -56,7 +56,7 @@ public:
       snapshot.reserve(chunks_.size());
       for (const auto& [_, c] : chunks_) snapshot.push_back(c);
     }
-    for (const auto& c : snapshot) fn(*c);
+    for (const auto& c : snapshot) fn(c);
   }
 
 private:

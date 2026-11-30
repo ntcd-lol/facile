@@ -1,6 +1,7 @@
 #pragma once
 
 #include "facile/core/controller.hpp"
+#include "facile/world/level.hpp"
 #include "facile/world/world.hpp"
 
 #include <atomic>
@@ -27,10 +28,13 @@ public:
   [[nodiscard]] std::uint64_t ticks() const { return controller_.current_tick(); }
   [[nodiscard]] facile::core::Controller::Stats stats() const { return controller_.stats(); }
   facile::world::World& world() { return world_; }
+  facile::world::Level& overworld() { return overworld_; }
+  [[nodiscard]] const facile::world::Level& overworld() const { return overworld_; }
 
 private:
   Config config_;
   facile::world::World world_;
+  facile::world::Level overworld_{"overworld"};
   facile::core::Controller controller_;
   std::atomic<bool> started_{false};
 };

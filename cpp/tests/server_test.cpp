@@ -20,6 +20,10 @@ int main() {
     std::cerr << "expected 5 ticks, got " << server.stats().ticks_executed << "\n";
     return 1;
   }
+  if (server.overworld().tick_count() != 5) {
+    std::cerr << "expected level ticks 5, got " << server.overworld().tick_count() << "\n";
+    return 1;
+  }
   std::cout << "ok\n";
   return 0;
 }
