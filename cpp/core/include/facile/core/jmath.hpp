@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <type_traits>
 
 namespace facile::core::jmath {
@@ -68,6 +69,26 @@ namespace facile::core::jmath {
 [[nodiscard]] inline double abs(double v) { return std::abs(v); }
 [[nodiscard]] inline float abs(float v) { return std::abs(v); }
 [[nodiscard]] constexpr std::int32_t abs_i(std::int32_t v) { return v < 0 ? -v : v; }
+
+// Java Math trig/libm passthrough (platform libm; full Java/StrictMath/fdlibm exactness is TODO).
+[[nodiscard]] inline double sin(double v) { return std::sin(v); }
+[[nodiscard]] inline double cos(double v) { return std::cos(v); }
+[[nodiscard]] inline double tan(double v) { return std::tan(v); }
+[[nodiscard]] inline double sqrt(double v) { return std::sqrt(v); }
+[[nodiscard]] inline double pow(double x, double y) {
+  // Java differs: NaN exponent or |x|==1 with infinite exponent => NaN; zero exponent=>1.
+  if (std::isnan(y) || (std::abs(x) == 1.0 && std::isinf(y))) return std::numeric_limits<double>::quiet_NaN();
+  return std::pow(x, y);
+}
+[[nodiscard]] inline double exp(double v) { return std::exp(v); }
+[[nodiscard]] inline double log(double v) { return std::log(v); }
+[[nodiscard]] inline double log10(double v) { return std::log10(v); }
+[[nodiscard]] inline double hypot(double x, double y) { return std::hypot(x, y); }
+[[nodiscard]] inline double atan2(double y, double x) { return std::atan2(y, x); }
+[[nodiscard]] inline double atan(double v) { return std::atan(v); }
+[[nodiscard]] inline double asin(double v) { return std::asin(v); }
+[[nodiscard]] inline double acos(double v) { return std::acos(v); }
+[[nodiscard]] inline double cbrt(double v) { return std::cbrt(v); }
 
 // Positive modulo in [0, b) for b > 0, common in Minecraft coordinate math.
 [[nodiscard]] constexpr std::int32_t positive_mod(std::int32_t a, std::int32_t b) {
