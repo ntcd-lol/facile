@@ -69,6 +69,8 @@ struct Vec3 {
   [[nodiscard]] Vec3 align(bool ax, bool ay, bool az) const { return {ax?std::floor(x):x, ay?std::floor(y):y, az?std::floor(z):z}; }
   [[nodiscard]] std::array<double,3> components() const { return {x,y,z}; }
   [[nodiscard]] double component(int axis) const { return axis==0?x:(axis==1?y:z); }
+  // Vec3::relative(direction,distance) using a 3-component normal.
+  [[nodiscard]] Vec3 relative(std::array<int,3> normal, double distance) const { return {x + distance*normal[0], y + distance*normal[1], z + distance*normal[2]}; }
 };
 
 struct AABB {
