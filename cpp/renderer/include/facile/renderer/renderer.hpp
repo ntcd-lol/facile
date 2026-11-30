@@ -72,7 +72,7 @@ public:
   bool upload_rgba_texture(std::uint32_t slot, const std::uint8_t* rgba,
                            std::uint32_t width, std::uint32_t height);
   bool render_ui(const UiDrawList& list);
-  bool render_world_ui(const DrawList& world, const UiDrawList& ui);
+  bool render_world_ui(const DrawList& world, const UiDrawList& ui, const Mat4& mvp);
 
   // Recreate swapchain after resize.
   bool recreate_swapchain();
@@ -103,7 +103,7 @@ private:
   bool create_vertex_buffer();
   void destroy_vertex_buffer();
   bool render_frame(float r, float g, float b, float a, bool draw_test_geometry,
-                    const UiDrawList* ui);
+                    const UiDrawList* ui, const Mat4& mvp);
   bool create_ui_resources();
   bool create_ui_pipeline();
   void destroy_ui_pipeline();
@@ -135,6 +135,10 @@ private:
   std::vector<VkImageView> swapchain_image_views_;
   std::vector<VkFramebuffer> framebuffers_;
   VkRenderPass render_pass_ = VK_NULL_HANDLE;
+  VkImage depth_image_ = VK_NULL_HANDLE;
+  VkDeviceMemory depth_memory_ = VK_NULL_HANDLE;
+  VkImageView depth_view_ = VK_NULL_HANDLE;
+  VkFormat depth_format_ = VK_FORMAT_D32_SFLOAT;
 
   VkShaderModule vertex_shader_ = VK_NULL_HANDLE;
   VkShaderModule fragment_shader_ = VK_NULL_HANDLE;

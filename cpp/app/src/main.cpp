@@ -309,6 +309,8 @@ int main(int argc, char** argv) {
   SDL_Window* window = renderer.window();
   bool captured = window != nullptr;
   bool wants_capture = captured; // Horizon regrabs on refocus after auto-release
+  bool paused = false;
+  int pause_hovered = -1;
   if (window != nullptr)
     SDL_SetWindowRelativeMouseMode(window, captured);
   float yaw = 0.0F;
@@ -326,29 +328,60 @@ int main(int argc, char** argv) {
       captured = false;
       if (window != nullptr) SDL_SetWindowRelativeMouseMode(window, false);
     }
-    if (input.focus_gained && wants_capture && !captured) {
+    if (input.focus_gained && wants_capture && !captured && !paused) {
       captured = true;
       if (window != nullptr) SDL_SetWindowRelativeMouseMode(window, true);
     }
+
     if (input.escape_pressed) {
       if (captured) {
         captured = false;
         wants_capture = false;
+        paused = true;
+        pause_hovered = -1;
         if (window != nullptr) SDL_SetWindowRelativeMouseMode(window, false);
+      } else if (paused) {
+        paused = false;
+        pause_hovered = -1;
+        captured = true;
+        wants_capture = true;
+        if (window != nullptr) SDL_SetWindowRelativeMouseMode(window, true);
       } else {
         quit = true;
         break;
       }
     }
-    if (input.click_to_capture && !captured) {
+
+    if (paused) {
+      // Pause menu owns mouse input; keep look/command state stable.
+      float mx = 0.0F, my = 0.0F;
+      SDL_GetMouseState(&mx, &my);
+      pause_hovered = facile::ui::hit_test(
+          facile::ui::build_pause_menu(static_cast<int>(renderer.width()),
+                                       static_cast<int>(renderer.height())),
+          mx, my);
+      if (input.click_to_capture) { // left click while uncaptured
+        if (pause_hovered == 1) {   // Back to Game
+          paused = false;
+          pause_hovered = -1;
+          captured = true;
+          wants_capture = true;
+          if (window != nullptr) SDL_SetWindowRelativeMouseMode(window, true);
+        } else if (pause_hovered == 3) { // Quit Game
+          quit = true;
+          break;
+        }
+      }
+    } else if (input.click_to_capture && !captured) {
       captured = true;
       wants_capture = true;
       if (window != nullptr) SDL_SetWindowRelativeMouseMode(window, true);
     }
+
     if (input.resized && !renderer.recreate_swapchain())
       break;
 
-    if (captured) {
+    if (captured && !paused) {
       constexpr float kSensitivity = 0.0025F;
       yaw += input.mouse_dx * kSensitivity;
       pitch -= input.mouse_dy * kSensitivity;
@@ -363,7 +396,7 @@ int main(int argc, char** argv) {
     command.sequence = ++command_seq;
     command.input.yaw = yaw;
     command.input.pitch = pitch;
-    if (captured && keys != nullptr) {
+    if (captured && !paused && keys != nullptr) {
       if (SDL_SCANCODE_W < key_count && keys[SDL_SCANCODE_W]) command.input.forward += 1.0;
       if (SDL_SCANCODE_S < key_count && keys[SDL_SCANCODE_S]) command.input.forward -= 1.0;
       if (SDL_SCANCODE_D < key_count && keys[SDL_SCANCODE_D]) command.input.strafe += 1.0;
@@ -395,21 +428,28 @@ int main(int argc, char** argv) {
       const float aspect = renderer.height() > 0 ? static_cast<float>(renderer.width()) /
                                                        static_cast<float>(renderer.height())
                                                  : 1.0F;
-      facile::ui::MenuScene hud;
-      hud.width = renderer.width();
-      hud.height = renderer.height();
+      facile::ui::MenuScene ui;
+      ui.width = renderer.width();
+      ui.height = renderer.height();
       const std::string l1 = "Facile 0.1.0  tick " + std::to_string(snapshot->tick);
       const std::string l2 = "xyz " + std::to_string(static_cast<int>(snapshot->player.position.x)) +
                              " " + std::to_string(static_cast<int>(snapshot->player.position.y)) +
                              " " + std::to_string(static_cast<int>(snapshot->player.position.z)) +
                              "  chunks " + std::to_string(snapshot->chunks.size());
-      const char* capture_text = captured ? "Mouse captured (Esc to release)" : "Click to capture mouse";
-      facile::ui::detail::add_text(hud.quads, l1, 8.0F, 8.0F, true);
-      facile::ui::detail::add_text(hud.quads, l2, 8.0F, 22.0F, true);
-      facile::ui::detail::add_text(hud.quads, capture_text, 8.0F, 36.0F, true);
+      const char* capture_text =
+          paused ? "Game paused" : (captured ? "Mouse captured (Esc to pause)" : "Click to capture mouse");
+      facile::ui::detail::add_text(ui.quads, l1, 8.0F, 8.0F, true);
+      facile::ui::detail::add_text(ui.quads, l2, 8.0F, 22.0F, true);
+      facile::ui::detail::add_text(ui.quads, capture_text, 8.0F, 36.0F, true);
+      if (paused) {
+        const auto pause = facile::ui::build_pause_menu(
+            static_cast<int>(renderer.width()), static_cast<int>(renderer.height()), pause_hovered);
+        ui.quads.insert(ui.quads.end(), pause.quads.begin(), pause.quads.end());
+      }
       if (!renderer.render_world_ui(
               facile::renderer::build_terrain_draw_list(views, camera, aspect),
-              build_ui_draw_list(hud))) {
+              build_ui_draw_list(ui),
+              facile::renderer::camera_view_projection(camera, aspect))) {
         break;
       }
     } else if (!renderer.render_clear(0.05F, 0.06F, 0.10F, 1.0F, false)) {

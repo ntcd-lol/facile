@@ -15,8 +15,9 @@ namespace facile::renderer {
 
 // GPU-independent presentation types. Draw lists are built from snapshots on
 // the presentation thread and handed to the renderer without touching sim state.
+// position is world-space (or NDC with z=0 when using identity MVP).
 struct DrawVertex {
-  float position[2]{0.0F, 0.0F};
+  float position[3]{0.0F, 0.0F, 0.0F};
   float color[3]{0.0F, 0.0F, 0.0F};
 };
 
@@ -38,6 +39,65 @@ struct Camera {
   float view_distance = 128.0F; // world-space cull distance
   float fov_y_degrees = 70.0F;
 };
+
+struct Mat4 {
+  float m[16]{}; // column-major, Vulkan clip
+};
+
+[[nodiscard]] inline Mat4 identity_mat4() {
+  Mat4 r{};
+  r.m[0] = r.m[5] = r.m[10] = r.m[15] = 1.0F;
+  return r;
+}
+
+[[nodiscard]] inline Mat4 mat4_mul(const Mat4& a, const Mat4& b) {
+  Mat4 r{};
+  for (int c = 0; c < 4; ++c)
+    for (int row = 0; row < 4; ++row)
+      for (int k = 0; k < 4; ++k)
+        r.m[c * 4 + row] += a.m[k * 4 + row] * b.m[c * 4 + k];
+  return r;
+}
+
+[[nodiscard]] inline Mat4 perspective_vulkan(float fov_y_rad, float aspect, float z_near, float z_far) {
+  const float tan_half = std::tan(fov_y_rad * 0.5F);
+  Mat4 r{};
+  r.m[0] = 1.0F / (aspect * tan_half);
+  r.m[5] = -1.0F / tan_half; // Vulkan Y down in NDC
+  r.m[10] = z_far / (z_near - z_far);
+  r.m[11] = -1.0F;
+  r.m[14] = (z_far * z_near) / (z_near - z_far);
+  return r;
+}
+
+// Right-handed view matrix matching the game's yaw/pitch convention:
+// yaw=0 looks along +Z, pitch>0 looks up.
+[[nodiscard]] inline Mat4 camera_view_matrix(const Camera& cam) {
+  const float cy = std::cos(cam.yaw);
+  const float sy = std::sin(cam.yaw);
+  const float cp = std::cos(cam.pitch);
+  const float sp = std::sin(cam.pitch);
+  const float fx = sy * cp, fy = -sp, fz = cy * cp;
+  const float rx = cy, ry = 0.0F, rz = -sy;
+  const float ux = -sy * sp, uy = cp, uz = -cy * sp;
+
+  Mat4 r = identity_mat4();
+  r.m[0] = rx;  r.m[4] = ry;  r.m[8]  = rz;
+  r.m[1] = ux;  r.m[5] = uy;  r.m[9]  = uz;
+  r.m[2] = -fx; r.m[6] = -fy; r.m[10] = -fz;
+  r.m[12] = -(rx * cam.x + ry * cam.y + rz * cam.z);
+  r.m[13] = -(ux * cam.x + uy * cam.y + uz * cam.z);
+  r.m[14] = -(-fx * cam.x + -fy * cam.y + -fz * cam.z);
+  return r;
+}
+
+[[nodiscard]] inline Mat4 camera_view_projection(const Camera& cam, float aspect) {
+  const float safe_aspect = aspect > 0.01F ? aspect : 1.0F;
+  const float fov = std::clamp(cam.fov_y_degrees, 20.0F, 120.0F) * 3.14159265358979323846F / 180.0F;
+  const Mat4 proj = perspective_vulkan(fov, safe_aspect, 0.1F, std::max(cam.view_distance, 64.0F));
+  const Mat4 view = camera_view_matrix(cam);
+  return mat4_mul(proj, view);
+}
 
 struct DrawList {
   std::vector<DrawVertex> vertices;
@@ -111,52 +171,25 @@ namespace detail {
     const float hw = half_tile / safe_aspect;
     const float hh = half_tile;
     const std::array<DrawVertex, 6> quad{{
-        {{x - hw, y - hh}, {r, g, b}},
-        {{x + hw, y - hh}, {r, g, b}},
-        {{x - hw, y + hh}, {r, g, b}},
-        {{x - hw, y + hh}, {r, g, b}},
-        {{x + hw, y - hh}, {r, g, b}},
-        {{x + hw, y + hh}, {r, g, b}},
+        {{x - hw, y - hh, 0.0F}, {r, g, b}},
+        {{x + hw, y - hh, 0.0F}, {r, g, b}},
+        {{x - hw, y + hh, 0.0F}, {r, g, b}},
+        {{x - hw, y + hh, 0.0F}, {r, g, b}},
+        {{x + hw, y - hh, 0.0F}, {r, g, b}},
+        {{x + hw, y + hh, 0.0F}, {r, g, b}},
     }};
     list.vertices.insert(list.vertices.end(), quad.begin(), quad.end());
   }
   return list;
 }
 
-// Worker-generated surface meshes projected by the presentation thread. The
-// renderer still receives only GPU-independent 2D vertices; camera maths and
-// painter's-order sorting stay outside simulation state.
+// Worker-generated surface meshes prepared for GPU projection. CPU does cheap
+// chunk culling and face shading; the GPU vertex shader applies the MVP matrix
+// and the depth buffer handles visibility.
 [[nodiscard]] inline DrawList build_terrain_draw_list(std::span<const ChunkView> chunks,
-                                                      const Camera& camera, float aspect) {
-  struct Projected {
-    DrawVertex vertex;
-    float depth = 0.0F;
-  };
-  struct Triangle {
-    std::array<Projected, 3> corners;
-    float depth = 0.0F;
-  };
-
-  const float safe_aspect = aspect > 0.01F ? aspect : 1.0F;
-  const float fov_y = std::clamp(camera.fov_y_degrees, 20.0F, 120.0F) * 3.14159265358979323846F / 180.0F;
-  const float tan_half_fov = std::tan(fov_y * 0.5F);
-  const float safe_tan = tan_half_fov > 0.001F ? tan_half_fov : 0.5773503F;
-  const float cy = std::cos(camera.yaw);
-  const float sy = std::sin(camera.yaw);
-  const float cp = std::cos(camera.pitch);
-  const float sp = std::sin(camera.pitch);
-  const float fx = sy * cp;
-  const float fy = -sp;
-  const float fz = cy * cp;
-  const float rxv = cy;
-  const float rzv = -sy;
-  const float uxv = -sy * sp;
-  const float uyv = cp;
-  const float uzv = -cy * sp;
-  const float near_plane = 0.15F;
+                                                      const Camera& camera, float /*aspect*/) {
   const float max_distance_sq = camera.view_distance * camera.view_distance;
-
-  std::vector<Triangle> triangles;
+  DrawList list;
   for (const ChunkView& chunk : chunks) {
     if (chunk.mesh.size() < 3U)
       continue;
@@ -165,46 +198,7 @@ namespace detail {
     if (cx * cx + cz * cz > max_distance_sq)
       continue;
 
-    struct ViewVert {
-      float x = 0.0F, y = 0.0F, z = 0.0F, r = 0.0F, g = 0.0F, b = 0.0F;
-    };
-    const auto to_view = [&](const facile::core::TerrainVertex& v) {
-      const float wx = v.x - camera.x;
-      const float wy = v.y - camera.y;
-      const float wz = v.z - camera.z;
-      return ViewVert{wx * rxv + wz * rzv, wx * uxv + wy * uyv + wz * uzv,
-                      wx * fx + wy * fy + wz * fz, v.r, v.g, v.b};
-    };
-    const auto project_view = [&](const ViewVert& v) {
-      const float ndc_x = (v.x / v.z) / (safe_tan * safe_aspect);
-      const float ndc_y = -(v.y / v.z) / safe_tan;
-      return Projected{{{ndc_x, ndc_y}, {v.r, v.g, v.b}}, v.z};
-    };
-    const auto clip_near = [&](std::array<ViewVert, 3> in, std::array<ViewVert, 4>& out) {
-      std::size_t out_count = 0;
-      auto inside = [&](const ViewVert& v) { return v.z >= near_plane; };
-      auto intersect = [&](const ViewVert& a, const ViewVert& b) {
-        const float t = (near_plane - a.z) / (b.z - a.z);
-        return ViewVert{a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, near_plane,
-                        a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t};
-      };
-      for (std::size_t e = 0; e < 3; ++e) {
-        const ViewVert& cur = in[e];
-        const ViewVert& nxt = in[(e + 1) % 3];
-        const bool cur_in = inside(cur);
-        const bool nxt_in = inside(nxt);
-        if (cur_in && nxt_in) {
-          if (out_count < 4) out[out_count++] = nxt;
-        } else if (cur_in && !nxt_in) {
-          if (out_count < 4) out[out_count++] = intersect(cur, nxt);
-        } else if (!cur_in && nxt_in) {
-          if (out_count < 4) out[out_count++] = intersect(cur, nxt);
-          if (out_count < 4) out[out_count++] = nxt;
-        }
-      }
-      return out_count;
-    };
-
+    list.vertices.reserve(list.vertices.size() + chunk.mesh.size());
     for (std::size_t i = 0; i + 2U < chunk.mesh.size(); i += 3U) {
       const auto& a = chunk.mesh[i];
       const auto& b = chunk.mesh[i + 1U];
@@ -222,44 +216,13 @@ namespace detail {
       const float shade =
           0.55F + 0.45F * (nlen > 0.0F ? std::clamp(std::abs(ny) / nlen, 0.0F, 1.0F) : 0.0F);
 
-      std::array<ViewVert, 4> clipped{};
-      const std::size_t count = clip_near({to_view(a), to_view(b), to_view(d)}, clipped);
-      if (count < 3)
-        continue;
-
-      const auto emit = [&](const ViewVert& v0, const ViewVert& v1, const ViewVert& v2) {
-        std::array<Projected, 3> projected{{project_view(v0), project_view(v1), project_view(v2)}};
-        const bool outside_x =
-            std::all_of(projected.begin(), projected.end(),
-                        [](const Projected& p) { return std::abs(p.vertex.position[0]) > 1.2F; });
-        const bool outside_y =
-            std::all_of(projected.begin(), projected.end(),
-                        [](const Projected& p) { return std::abs(p.vertex.position[1]) > 1.2F; });
-        if (outside_x || outside_y)
-          return;
-        for (Projected& p : projected) {
-          p.vertex.color[0] *= shade;
-          p.vertex.color[1] *= shade;
-          p.vertex.color[2] *= shade;
-        }
-        triangles.push_back(Triangle{
-            projected, (projected[0].depth + projected[1].depth + projected[2].depth) / 3.0F});
+      const auto emit = [&](const facile::core::TerrainVertex& v) {
+        list.vertices.push_back(DrawVertex{{v.x, v.y, v.z}, {v.r * shade, v.g * shade, v.b * shade}});
       };
-      emit(clipped[0], clipped[1], clipped[2]);
-      if (count == 4)
-        emit(clipped[0], clipped[2], clipped[3]);
+      emit(a);
+      emit(b);
+      emit(d);
     }
-  }
-
-  // Painter's algorithm: larger view-space Z is farther from the camera.
-  std::stable_sort(triangles.begin(), triangles.end(),
-                   [](const Triangle& a, const Triangle& b) { return a.depth > b.depth; });
-
-  DrawList list;
-  list.vertices.reserve(triangles.size() * 3U);
-  for (const Triangle& triangle : triangles) {
-    for (const Projected& corner : triangle.corners)
-      list.vertices.push_back(corner.vertex);
   }
   return list;
 }

@@ -65,9 +65,9 @@ constexpr std::uint32_t kMaxUiVertices = 32768;
 constexpr VkDeviceSize kUiVertexBufferSize = static_cast<VkDeviceSize>(kMaxUiVertices) * sizeof(UiVertex);
 
 constexpr Vertex kTriangleVertices[] = {
-    {{0.0f, -0.6f}, {1.0f, 0.25f, 0.18f}},
-    {{0.6f, 0.6f}, {0.18f, 1.0f, 0.45f}},
-    {{-0.6f, 0.6f}, {0.18f, 0.45f, 1.0f}},
+    {{0.0f, -0.6f, 0.0f}, {1.0f, 0.25f, 0.18f}},
+    {{0.6f, 0.6f, 0.0f}, {0.18f, 1.0f, 0.45f}},
+    {{-0.6f, 0.6f, 0.0f}, {0.18f, 0.45f, 1.0f}},
 };
 
 [[nodiscard]] std::uint32_t find_memory_type(VkPhysicalDevice dev, std::uint32_t type_filter, VkMemoryPropertyFlags properties) {
@@ -260,12 +260,44 @@ bool Renderer::create_swapchain() {
     vi.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
     if (!check(vkCreateImageView(device_, &vi, nullptr, &swapchain_image_views_[i]))) return false;
   }
+
+  // Depth buffer for GPU 3D rendering.
+  VkImageCreateInfo di{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+  di.imageType = VK_IMAGE_TYPE_2D;
+  di.format = depth_format_;
+  di.extent = {swapchain_extent_.width, swapchain_extent_.height, 1};
+  di.mipLevels = 1;
+  di.arrayLayers = 1;
+  di.samples = VK_SAMPLE_COUNT_1_BIT;
+  di.tiling = VK_IMAGE_TILING_OPTIMAL;
+  di.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+  di.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+  di.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+  if (!check(vkCreateImage(device_, &di, nullptr, &depth_image_))) return false;
+  VkMemoryRequirements dreq{};
+  vkGetImageMemoryRequirements(device_, depth_image_, &dreq);
+  const auto dtype = find_memory_type(physical_device_, dreq.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+  if (dtype == std::numeric_limits<std::uint32_t>::max()) return false;
+  VkMemoryAllocateInfo dall{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+  dall.allocationSize = dreq.size;
+  dall.memoryTypeIndex = dtype;
+  if (!check(vkAllocateMemory(device_, &dall, nullptr, &depth_memory_))) return false;
+  if (!check(vkBindImageMemory(device_, depth_image_, depth_memory_, 0))) return false;
+  VkImageViewCreateInfo dvi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+  dvi.image = depth_image_;
+  dvi.viewType = VK_IMAGE_VIEW_TYPE_2D;
+  dvi.format = depth_format_;
+  dvi.subresourceRange = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 1, 0, 1};
+  if (!check(vkCreateImageView(device_, &dvi, nullptr, &depth_view_))) return false;
   return true;
 }
 
 void Renderer::destroy_swapchain() {
   for (auto fb : framebuffers_) if (fb) vkDestroyFramebuffer(device_, fb, nullptr);
   framebuffers_.clear();
+  if (depth_view_) { vkDestroyImageView(device_, depth_view_, nullptr); depth_view_ = VK_NULL_HANDLE; }
+  if (depth_image_) { vkDestroyImage(device_, depth_image_, nullptr); depth_image_ = VK_NULL_HANDLE; }
+  if (depth_memory_) { vkFreeMemory(device_, depth_memory_, nullptr); depth_memory_ = VK_NULL_HANDLE; }
   for (auto v : swapchain_image_views_) if (v) vkDestroyImageView(device_, v, nullptr);
   swapchain_image_views_.clear();
   swapchain_images_.clear();
@@ -294,34 +326,48 @@ bool Renderer::recreate_swapchain() {
 }
 
 bool Renderer::create_render_pass() {
-  VkAttachmentDescription color{};
-  color.format = swapchain_format_;
-  color.samples = VK_SAMPLE_COUNT_1_BIT;
-  color.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-  color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-  color.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-  color.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-  color.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-  color.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+  VkAttachmentDescription attachments[2]{};
+  attachments[0].format = swapchain_format_;
+  attachments[0].samples = VK_SAMPLE_COUNT_1_BIT;
+  attachments[0].loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+  attachments[0].storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+  attachments[0].stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+  attachments[0].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+  attachments[0].initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+  attachments[0].finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
 
-  VkAttachmentReference ref{0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
+  attachments[1].format = depth_format_;
+  attachments[1].samples = VK_SAMPLE_COUNT_1_BIT;
+  attachments[1].loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+  attachments[1].storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+  attachments[1].stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+  attachments[1].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+  attachments[1].initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+  attachments[1].finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+
+  VkAttachmentReference color_ref{0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
+  VkAttachmentReference depth_ref{1, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL};
   VkSubpassDescription sub{};
   sub.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
   sub.colorAttachmentCount = 1;
-  sub.pColorAttachments = &ref;
+  sub.pColorAttachments = &color_ref;
+  sub.pDepthStencilAttachment = &depth_ref;
 
   VkSubpassDependency dep{};
   dep.srcSubpass = VK_SUBPASS_EXTERNAL;
   dep.dstSubpass = 0;
-  dep.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+  dep.srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
   dep.srcAccessMask = 0;
-  dep.dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-  dep.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+  dep.dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
+  dep.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
 
   VkRenderPassCreateInfo info{VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO};
-  info.attachmentCount = 1; info.pAttachments = &color;
-  info.subpassCount = 1; info.pSubpasses = &sub;
-  info.dependencyCount = 1; info.pDependencies = &dep;
+  info.attachmentCount = 2;
+  info.pAttachments = attachments;
+  info.subpassCount = 1;
+  info.pSubpasses = &sub;
+  info.dependencyCount = 1;
+  info.pDependencies = &dep;
 
   return check(vkCreateRenderPass(device_, &info, nullptr, &render_pass_));
 }
@@ -348,7 +394,7 @@ bool Renderer::create_graphics_pipeline() {
   VkVertexInputAttributeDescription attributes[2]{};
   attributes[0].location = 0;
   attributes[0].binding = 0;
-  attributes[0].format = VK_FORMAT_R32G32_SFLOAT;
+  attributes[0].format = VK_FORMAT_R32G32B32_SFLOAT;
   attributes[0].offset = offsetof(Vertex, position);
   attributes[1].location = 1;
   attributes[1].binding = 0;
@@ -394,8 +440,21 @@ bool Renderer::create_graphics_pipeline() {
   dynamic.dynamicStateCount = 2;
   dynamic.pDynamicStates = dynamic_states;
 
+  VkPushConstantRange push{};
+  push.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+  push.offset = 0;
+  push.size = sizeof(float) * 16;
   VkPipelineLayoutCreateInfo layout{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+  layout.pushConstantRangeCount = 1;
+  layout.pPushConstantRanges = &push;
   if (!check(vkCreatePipelineLayout(device_, &layout, nullptr, &pipeline_layout_))) return false;
+
+  VkPipelineDepthStencilStateCreateInfo depth_stencil{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
+  depth_stencil.depthTestEnable = VK_TRUE;
+  depth_stencil.depthWriteEnable = VK_TRUE;
+  depth_stencil.depthCompareOp = VK_COMPARE_OP_LESS;
+  depth_stencil.depthBoundsTestEnable = VK_FALSE;
+  depth_stencil.stencilTestEnable = VK_FALSE;
 
   VkGraphicsPipelineCreateInfo pipeline{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
   pipeline.stageCount = 2;
@@ -405,6 +464,7 @@ bool Renderer::create_graphics_pipeline() {
   pipeline.pViewportState = &viewport_state;
   pipeline.pRasterizationState = &raster;
   pipeline.pMultisampleState = &multisample;
+  pipeline.pDepthStencilState = &depth_stencil;
   pipeline.pColorBlendState = &color_blend;
   pipeline.pDynamicState = &dynamic;
   pipeline.layout = pipeline_layout_;
@@ -599,6 +659,11 @@ bool Renderer::create_ui_pipeline() {
   layout.pSetLayouts = &ui_descriptor_layout_;
   if (!check(vkCreatePipelineLayout(device_, &layout, nullptr, &ui_pipeline_layout_))) return false;
 
+  VkPipelineDepthStencilStateCreateInfo depth_stencil{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
+  depth_stencil.depthTestEnable = VK_FALSE;
+  depth_stencil.depthWriteEnable = VK_FALSE;
+  depth_stencil.depthCompareOp = VK_COMPARE_OP_ALWAYS;
+
   VkGraphicsPipelineCreateInfo pipeline{VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
   pipeline.stageCount = 2;
   pipeline.pStages = stages;
@@ -607,6 +672,7 @@ bool Renderer::create_ui_pipeline() {
   pipeline.pViewportState = &viewport_state;
   pipeline.pRasterizationState = &raster;
   pipeline.pMultisampleState = &multisample;
+  pipeline.pDepthStencilState = &depth_stencil;
   pipeline.pColorBlendState = &color_blend;
   pipeline.pDynamicState = &dynamic;
   pipeline.layout = ui_pipeline_layout_;
@@ -820,11 +886,14 @@ bool Renderer::upload_ui_vertices(const UiDrawList& list) {
 bool Renderer::create_framebuffers() {
   framebuffers_.resize(swapchain_image_views_.size());
   for (std::size_t i = 0; i < swapchain_image_views_.size(); ++i) {
-    VkImageView attachments[] = {swapchain_image_views_[i]};
+    VkImageView attachments[] = {swapchain_image_views_[i], depth_view_};
     VkFramebufferCreateInfo info{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
     info.renderPass = render_pass_;
-    info.attachmentCount = 1; info.pAttachments = attachments;
-    info.width = swapchain_extent_.width; info.height = swapchain_extent_.height; info.layers = 1;
+    info.attachmentCount = 2;
+    info.pAttachments = attachments;
+    info.width = swapchain_extent_.width;
+    info.height = swapchain_extent_.height;
+    info.layers = 1;
     if (!check(vkCreateFramebuffer(device_, &info, nullptr, &framebuffers_[i]))) return false;
   }
   return true;
@@ -871,11 +940,11 @@ bool Renderer::poll_events(bool& out_resized) {
 }
 
 bool Renderer::render_clear(float r, float g, float b, float a, bool draw_test_geometry) {
-  return render_frame(r, g, b, a, draw_test_geometry, nullptr);
+  return render_frame(r, g, b, a, draw_test_geometry, nullptr, identity_mat4());
 }
 
 bool Renderer::render_frame(float r, float g, float b, float a, bool draw_test_geometry,
-                            const UiDrawList* ui) {
+                            const UiDrawList* ui, const Mat4& mvp) {
   if (!initialized_) return false;
   const auto frame = current_frame_ % config_.max_frames_in_flight;
   vkWaitForFences(device_, 1, &in_flight_[frame], VK_TRUE, UINT64_MAX);
@@ -892,13 +961,15 @@ bool Renderer::render_frame(float r, float g, float b, float a, bool draw_test_g
   VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
   vkBeginCommandBuffer(cmd, &bi);
 
-  VkClearValue clear{};
-  clear.color = {{r, g, b, a}};
+  VkClearValue clears[2]{};
+  clears[0].color = {{r, g, b, a}};
+  clears[1].depthStencil = {1.0f, 0};
   VkRenderPassBeginInfo rp{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
   rp.renderPass = render_pass_;
   rp.framebuffer = framebuffers_[image_index];
   rp.renderArea = {{0, 0}, swapchain_extent_};
-  rp.clearValueCount = 1; rp.pClearValues = &clear;
+  rp.clearValueCount = 2;
+  rp.pClearValues = clears;
   vkCmdBeginRenderPass(cmd, &rp, VK_SUBPASS_CONTENTS_INLINE);
   VkViewport viewport{0.0f, 0.0f, static_cast<float>(swapchain_extent_.width), static_cast<float>(swapchain_extent_.height), 0.0f, 1.0f};
   VkRect2D scissor{{0, 0}, swapchain_extent_};
@@ -908,6 +979,7 @@ bool Renderer::render_frame(float r, float g, float b, float a, bool draw_test_g
   VkDeviceSize offset = 0;
   if (draw_test_geometry || config_.draw_test_triangle) {
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, graphics_pipeline_);
+    vkCmdPushConstants(cmd, pipeline_layout_, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(float) * 16, mvp.m);
     vkCmdBindVertexBuffers(cmd, 0, 1, &vertex_buffer_, &offset);
     vkCmdDraw(cmd, vertex_count_, 1, 0, 0);
   }
@@ -963,18 +1035,18 @@ bool Renderer::upload_vertices(const std::vector<DrawVertex>& vertices) {
 
 bool Renderer::render_draw_list(const DrawList& list) {
   if (!upload_vertices(list.vertices)) return false;
-  return render_frame(0.02f, 0.03f, 0.05f, 1.0f, true, nullptr);
+  return render_frame(0.02f, 0.03f, 0.05f, 1.0f, true, nullptr, identity_mat4());
 }
 
 bool Renderer::render_ui(const UiDrawList& list) {
   if (!upload_ui_vertices(list)) return false;
-  return render_frame(0.02f, 0.03f, 0.05f, 1.0f, false, &list);
+  return render_frame(0.02f, 0.03f, 0.05f, 1.0f, false, &list, identity_mat4());
 }
 
-bool Renderer::render_world_ui(const DrawList& world, const UiDrawList& ui) {
+bool Renderer::render_world_ui(const DrawList& world, const UiDrawList& ui, const Mat4& mvp) {
   if (!upload_vertices(world.vertices)) return false;
   if (!upload_ui_vertices(ui)) return false;
-  return render_frame(0.45f, 0.70f, 0.95f, 1.0f, true, &ui);
+  return render_frame(0.45f, 0.70f, 0.95f, 1.0f, true, &ui, mvp);
 }
 
 void Renderer::shutdown() {

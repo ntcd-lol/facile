@@ -68,6 +68,41 @@ inline void add_text(std::vector<MenuQuad>& quads, const std::string& text,
 
 } // namespace detail
 
+inline MenuScene build_pause_menu(int width, int height, int hovered_id = -1) {
+  MenuScene scene;
+  scene.width = width;
+  scene.height = height;
+
+  const float w = static_cast<float>(width);
+  const float h = static_cast<float>(height);
+  const float cx = std::floor(w / 2.0f);
+
+  // Darken the world behind the pause menu, like vanilla's pause screen.
+  scene.quads.push_back(MenuQuad{MenuTexture::White, 0.0f, 0.0f, w, h,
+                                 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.45f});
+
+  const std::string title = "Game Menu";
+  detail::add_text(scene.quads, title,
+                   cx - static_cast<float>(title.size()) * 3.0f, 40.0f);
+
+  const float y0 = std::floor(h / 4.0f) + 32.0f;
+  scene.buttons.push_back(MenuButton{"Back to Game", cx - 100.0f, y0, 200.0f, 20.0f, 1, true});
+  scene.buttons.push_back(MenuButton{"Options...", cx - 100.0f, y0 + 48.0f, 98.0f, 20.0f, 2, false});
+  scene.buttons.push_back(MenuButton{"Quit Game", cx + 2.0f, y0 + 48.0f, 98.0f, 20.0f, 3, true});
+
+  for (const MenuButton& button : scene.buttons) {
+    const bool hovered = button.enabled && button.id == hovered_id;
+    scene.quads.push_back(MenuQuad{
+        hovered ? MenuTexture::ButtonHighlighted : MenuTexture::Button,
+        button.x, button.y, button.w, button.h, 0.0f, 0.0f, 1.0f, 1.0f});
+    const float text_x =
+        button.x + (button.w - static_cast<float>(button.label.size()) * 6.0f) / 2.0f;
+    detail::add_text(scene.quads, button.label, text_x, button.y + 5.0f, button.enabled);
+  }
+
+  return scene;
+}
+
 inline MenuScene build_main_menu(int width, int height,
                                  bool multiplayer_allowed = true,
                                  int hovered_id = -1) {
