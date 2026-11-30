@@ -95,6 +95,12 @@ if(FACILE_BUILD_TESTS)
   target_link_libraries(facile_nbt_io_tests PRIVATE facile_core)
   add_test(NAME nbt_io COMMAND facile_nbt_io_tests)
 
+  add_executable(facile_nbt_port_tests
+    tests/nbt_port_test.cpp
+  )
+  target_link_libraries(facile_nbt_port_tests PRIVATE facile_core)
+  add_test(NAME nbt_port COMMAND facile_nbt_port_tests)
+
   add_executable(facile_controller_backpressure_tests
     tests/controller_backpressure_test.cpp
   )
