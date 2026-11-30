@@ -35,6 +35,9 @@ namespace facile::core::jmath {
 [[nodiscard]] inline std::int32_t floor_to_int(double v) {
   return static_cast<std::int32_t>(std::floor(v));
 }
+[[nodiscard]] inline std::int32_t floor_i32(double v) { return floor_to_int(v); }
+[[nodiscard]] inline std::int64_t floor_i64(double v) { return static_cast<std::int64_t>(std::floor(v)); }
+inline constexpr double kCollisionEpsilon = 1.0e-7;
 
 // Java Math.round(float): int closest, ties toward +infinity; NaN->0; saturate (ported horizon-core jmath::round_f32).
 [[nodiscard]] inline std::int32_t round_f32(float a) {

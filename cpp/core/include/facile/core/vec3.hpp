@@ -2,9 +2,22 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <cstdint>
 
 namespace facile::core {
+
+// Java Math.min/max semantics for doubles (NaN propagation + -0.0 handling).
+[[nodiscard]] inline double java_min(double a, double b) {
+  if (std::isnan(a) || std::isnan(b)) return std::numeric_limits<double>::quiet_NaN();
+  if (a == b) return std::signbit(a) ? a : b; // -0.0 min
+  return a < b ? a : b;
+}
+[[nodiscard]] inline double java_max(double a, double b) {
+  if (std::isnan(a) || std::isnan(b)) return std::numeric_limits<double>::quiet_NaN();
+  if (a == b) return std::signbit(a) ? b : a; // +0.0 max
+  return a > b ? a : b;
+}
 
 struct Vec3 {
   double x = 0.0;
