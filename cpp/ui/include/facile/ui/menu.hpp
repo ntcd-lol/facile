@@ -47,7 +47,8 @@ inline void add_glyphs(std::vector<MenuQuad>& quads, const std::string& text,
   for (std::size_t i = 0; i < text.size(); ++i) {
     const unsigned char c = static_cast<unsigned char>(text[i]);
     if (c < 0x20 || c > 0x7E) continue;
-    const int index = static_cast<int>(c) - 0x20;
+    // Vanilla font_ascii.png is a 16x16 glyph grid indexed by codepoint.
+    const int index = static_cast<int>(c);
     const float u0 = static_cast<float>(index % 16) / 16.0f;
     const float v0 = static_cast<float>(index / 16) / 16.0f;
     quads.push_back(MenuQuad{MenuTexture::FontAscii, x + static_cast<float>(i) * kAdvance, y,

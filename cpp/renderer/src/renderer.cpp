@@ -58,7 +58,7 @@ constexpr const char* kSwapchainExtension = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
 
 using Vertex = DrawVertex;
 
-constexpr std::uint32_t kMaxVertices = 8192;
+constexpr std::uint32_t kMaxVertices = 131072;
 constexpr VkDeviceSize kVertexBufferSize = static_cast<VkDeviceSize>(kMaxVertices) * sizeof(Vertex);
 
 constexpr std::uint32_t kMaxUiVertices = 32768;

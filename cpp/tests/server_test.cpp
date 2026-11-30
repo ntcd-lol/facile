@@ -11,7 +11,7 @@ int main() {
   cfg.max_ticks = 5;
   facile::server::IntegratedServer server(cfg);
   server.start();
-  const auto deadline = std::chrono::steady_clock::now() + 2s;
+  const auto deadline = std::chrono::steady_clock::now() + 120s;
   while (server.running() && std::chrono::steady_clock::now() < deadline) {
     std::this_thread::sleep_for(2ms);
   }

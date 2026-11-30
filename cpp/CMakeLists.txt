@@ -415,4 +415,39 @@ if(FACILE_BUILD_TESTS)
   add_executable(facile_menu_scene_tests tests/menu_scene_test.cpp)
   target_link_libraries(facile_menu_scene_tests PRIVATE facile_ui)
   add_test(NAME menu_scene COMMAND facile_menu_scene_tests)
+
+  add_executable(facile_border_render_port_tests tests/border_render_port_test.cpp)
+  target_link_libraries(facile_border_render_port_tests PRIVATE facile_renderer)
+  add_test(NAME border_render_port COMMAND facile_border_render_port_tests)
+  add_executable(facile_shader_pack_runtime_port_tests tests/shader_pack_runtime_port_test.cpp)
+  target_link_libraries(facile_shader_pack_runtime_port_tests PRIVATE facile_renderer)
+  add_test(NAME shader_pack_runtime_port COMMAND facile_shader_pack_runtime_port_tests)
+
+  add_executable(facile_hud_layout_port_tests tests/hud_layout_port_test.cpp)
+  target_link_libraries(facile_hud_layout_port_tests PRIVATE facile_ui facile_core)
+  add_test(NAME hud_layout_port COMMAND facile_hud_layout_port_tests)
+
+  add_executable(facile_hud_animate_port_tests tests/hud_animate_port_test.cpp)
+  target_link_libraries(facile_hud_animate_port_tests PRIVATE facile_ui facile_core)
+  add_test(NAME hud_animate_port COMMAND facile_hud_animate_port_tests)
+
+  add_executable(facile_screen_draw_port_tests tests/screen_draw_port_test.cpp)
+  target_link_libraries(facile_screen_draw_port_tests PRIVATE facile_ui facile_core)
+  add_test(NAME screen_draw_port COMMAND facile_screen_draw_port_tests)
+
+  add_executable(facile_settings_shell_port_tests tests/settings_shell_port_test.cpp)
+  target_link_libraries(facile_settings_shell_port_tests PRIVATE facile_ui)
+  add_test(NAME settings_shell_port COMMAND facile_settings_shell_port_tests)
+
+  add_executable(facile_texture_mipmap_port_tests tests/texture_mipmap_port_test.cpp)
+  target_link_libraries(facile_texture_mipmap_port_tests PRIVATE facile_core)
+  add_test(NAME texture_mipmap_port COMMAND facile_texture_mipmap_port_tests)
+
+  add_executable(facile_atlas_sources_port_tests tests/atlas_sources_port_test.cpp)
+  target_link_libraries(facile_atlas_sources_port_tests PRIVATE facile_core)
+  add_test(NAME atlas_sources_port COMMAND facile_atlas_sources_port_tests)
+
+  add_executable(facile_sprite_layout_port_tests tests/sprite_layout_port_test.cpp)
+  target_link_libraries(facile_sprite_layout_port_tests PRIVATE facile_core)
+  add_test(NAME sprite_layout_port COMMAND facile_sprite_layout_port_tests)
 endif()

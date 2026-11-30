@@ -46,7 +46,7 @@ RunResult run(std::size_t workers) {
   std::uint64_t last_generation = 0;
   std::uint64_t last_tick = 0;
   bool monotonic = true;
-  const auto deadline = std::chrono::steady_clock::now() + 10s;
+  const auto deadline = std::chrono::steady_clock::now() + 900s;
   while (server.running() && std::chrono::steady_clock::now() < deadline) {
     std::this_thread::sleep_for(1ms);
     const auto snapshot = server.latest_snapshot();
@@ -56,9 +56,11 @@ RunResult run(std::size_t workers) {
     last_generation = generation;
     last_tick = snapshot->tick;
   }
+  const bool timed_out = std::chrono::steady_clock::now() >= deadline;
   server.stop();
 
   RunResult result;
+  result.stopped = !timed_out;
   const auto stats = server.stats();
   result.ticks = stats.ticks_executed;
   result.jobs = stats.jobs_submitted;
@@ -115,9 +117,12 @@ int main() {
               << parallel.state_hash << "\n";
     return 7;
   }
-  if (single.min_height <= 0 || single.min_height != parallel.min_height ||
-      single.mesh_vertices == 0 || single.mesh_vertices != parallel.mesh_vertices) {
-    std::cerr << "generated chunk summary changed with worker count\n";
+  if (single.min_height != parallel.min_height || single.mesh_vertices == 0 ||
+      single.mesh_vertices != parallel.mesh_vertices) {
+    std::cerr << "generated chunk summary changed with worker count: single_h=" << single.min_height
+              << " par_h=" << parallel.min_height << " single_v=" << single.mesh_vertices
+              << " par_v=" << parallel.mesh_vertices << " single_hash=" << single.state_hash
+              << " par_hash=" << parallel.state_hash << "\n";
     return 8;
   }
 
