@@ -310,8 +310,19 @@ int main(int argc, char** argv) {
       const float aspect = renderer.height() > 0 ? static_cast<float>(renderer.width()) /
                                                        static_cast<float>(renderer.height())
                                                  : 1.0F;
-      if (!renderer.render_draw_list(
-              facile::renderer::build_terrain_draw_list(views, camera, aspect))) {
+      facile::ui::MenuScene hud;
+      hud.width = renderer.width();
+      hud.height = renderer.height();
+      const std::string l1 = "Facile 0.1.0  tick " + std::to_string(snapshot->tick);
+      const std::string l2 = "xyz " + std::to_string(static_cast<int>(snapshot->player.position.x)) +
+                             " " + std::to_string(static_cast<int>(snapshot->player.position.y)) +
+                             " " + std::to_string(static_cast<int>(snapshot->player.position.z)) +
+                             "  chunks " + std::to_string(snapshot->chunks.size());
+      facile::ui::detail::add_text(hud.quads, l1, 8.0F, 8.0F, true);
+      facile::ui::detail::add_text(hud.quads, l2, 8.0F, 22.0F, true);
+      if (!renderer.render_world_ui(
+              facile::renderer::build_terrain_draw_list(views, camera, aspect),
+              build_ui_draw_list(hud))) {
         break;
       }
     } else if (!renderer.render_clear(0.05F, 0.06F, 0.10F, 1.0F, false)) {

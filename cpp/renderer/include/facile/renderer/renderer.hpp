@@ -72,6 +72,7 @@ public:
   bool upload_rgba_texture(std::uint32_t slot, const std::uint8_t* rgba,
                            std::uint32_t width, std::uint32_t height);
   bool render_ui(const UiDrawList& list);
+  bool render_world_ui(const DrawList& world, const UiDrawList& ui);
 
   // Recreate swapchain after resize.
   bool recreate_swapchain();

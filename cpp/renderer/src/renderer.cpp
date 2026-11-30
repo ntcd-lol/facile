@@ -971,6 +971,12 @@ bool Renderer::render_ui(const UiDrawList& list) {
   return render_frame(0.02f, 0.03f, 0.05f, 1.0f, false, &list);
 }
 
+bool Renderer::render_world_ui(const DrawList& world, const UiDrawList& ui) {
+  if (!upload_vertices(world.vertices)) return false;
+  if (!upload_ui_vertices(ui)) return false;
+  return render_frame(0.45f, 0.70f, 0.95f, 1.0f, true, &ui);
+}
+
 void Renderer::shutdown() {
   if (device_) vkDeviceWaitIdle(device_);
 
