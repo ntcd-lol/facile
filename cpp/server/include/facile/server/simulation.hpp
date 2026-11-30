@@ -18,6 +18,7 @@ struct InputState {
   double forward = 0.0;
   double strafe = 0.0;
   bool jump = false;
+  bool sprint = false;
   float yaw = 0.0F;
   float pitch = 0.0F;
 };
@@ -140,7 +141,7 @@ public:
     const double dx = wx * c - wz * s;
     const double dz = wx * s + wz * c;
 
-    constexpr double kAcceleration = 24.0;
+    const double kAcceleration = input.sprint ? 36.0 : 24.0;
     constexpr double kGravity = 28.0;
     constexpr double kJumpSpeed = 8.0;
     constexpr double kDamping = 0.82;

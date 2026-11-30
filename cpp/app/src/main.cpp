@@ -437,6 +437,7 @@ int main(int argc, char** argv) {
       if (SDL_SCANCODE_D < key_count && keys[SDL_SCANCODE_D]) command.input.strafe += 1.0;
       if (SDL_SCANCODE_A < key_count && keys[SDL_SCANCODE_A]) command.input.strafe -= 1.0;
       if (SDL_SCANCODE_SPACE < key_count && keys[SDL_SCANCODE_SPACE]) command.input.jump = true;
+      if (SDL_SCANCODE_LCTRL < key_count && keys[SDL_SCANCODE_LCTRL]) command.input.sprint = true;
     }
     (void)server.commands().try_push(command);
 
