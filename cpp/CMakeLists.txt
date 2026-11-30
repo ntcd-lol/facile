@@ -227,4 +227,22 @@ if(FACILE_BUILD_TESTS)
   )
   target_link_libraries(facile_paletted_port_tests PRIVATE facile_core)
   add_test(NAME paletted_port COMMAND facile_paletted_port_tests)
+
+  add_executable(facile_snapshot_tests
+    tests/snapshot_test.cpp
+  )
+  target_link_libraries(facile_snapshot_tests PRIVATE facile_core)
+  add_test(NAME snapshot COMMAND facile_snapshot_tests)
+
+  add_executable(facile_message_queue_tests
+    tests/message_queue_test.cpp
+  )
+  target_link_libraries(facile_message_queue_tests PRIVATE facile_core)
+  add_test(NAME message_queue COMMAND facile_message_queue_tests)
+
+  add_executable(facile_single_player_loop_tests
+    tests/single_player_loop_test.cpp
+  )
+  target_link_libraries(facile_single_player_loop_tests PRIVATE facile_server)
+  add_test(NAME single_player_loop COMMAND facile_single_player_loop_tests)
 endif()

@@ -59,6 +59,16 @@ Horizon runs single-player on an **integrated server thread**: the window acts a
 5. **Client** extracts render snapshot for tick `N` (or interpolated state), builds frame; **GPU/present** runs asynchronously as backend allows.
 6. **Controller** monitors deadlines, applies backpressure (defer non-critical jobs), and advances to tick `N+1`.
 
+### 4.3.1 Implemented vertical slice
+
+`facile::server::IntegratedServer` now runs this pipeline for real: `pre_tick` drains a bounded
+`core::MessageQueue<SimCommand>`, `simulate` submits deterministic chunk-artifact jobs to the
+controller's worker pool and waits on a `JobGroup`, `post_simulate` commits artifacts in chunk order
+and advances the local player/level clock, and `extract` publishes an immutable
+`WorldSnapshot` through a generation-indexed `core::SnapshotBuffer`. Workers never touch
+authoritative state. `facile_app --offscreen` drives the loop headlessly, and
+`single_player_loop_test` verifies that worker count 1 and 4 produce the same final state hash.
+
 ### 4.4 Memory and safety practices
 
 - Use arenas/pools for per-tick and per-chunk transient allocations; return memory in bulk.

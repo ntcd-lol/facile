@@ -52,11 +52,11 @@
   - [ ] Parallelize independent chunk column work, entity AI batches (where safe), and meshing/light propagation.
   - [ ] Minimize allocations in hot paths (arena/pool allocators, reuse buffers).
   - [ ] Profile-guided hotspots (tracy/optick or platform profilers) and frame/tick budgets.
-- [ ] **Safety constraints:** No data races (TSan clean), bounded queues, graceful shutdown/join ordering, and watchdog for deadlocks in debug builds.
+- [ ] **Safety constraints:** No data races (TSan clean), bounded queues, graceful shutdown/join ordering, and watchdog for deadlocks in debug builds. **(vertical slice)** — bounded command queue, immutable snapshot handoff and deterministic worker-commit test are in place; TSan/watchdog still TODO.
 
 ## 3. Subsystem rewrite roadmap (high level)
 
-- [ ] **Core primitives:** math (Java-compat where parity requires: `jmath` equivalents), positions, random, NBT/SNBT, registry IDs, text/components. **(geometry)** — ported `traverse_blocks`, `TraversalResult`, quantized trig sine table, `Vec3`/`AABB` helpers, `sweep_intersected_blocks` with `Aabb::clip` and ordered block-box iteration, plus `VoxelShape` (cube/range/face/join, identity cache) and movement/step-up helpers with 29/29 tests green.
+- [ ] **Core primitives:** math (Java-compat where parity requires: `jmath` equivalents), positions, random, NBT/SNBT, registry IDs, text/components. **(geometry)** — ported `traverse_blocks`, `TraversalResult`, quantized trig sine table, `Vec3`/`AABB` helpers, `sweep_intersected_blocks` with `Aabb::clip` and ordered block-box iteration, plus `VoxelShape` (cube/range/face/join, identity cache), movement/step-up helpers, bounded `MessageQueue`, generation-indexed `SnapshotBuffer`, and a controller-driven single-player vertical slice with 32/32 tests green.
 - [ ] **World/storage:** region/anvil format, chunk/paletted storage, block states, block entities, datafix hooks (as needed), save/load. **(bootstrap started)** — added `ChunkSection`/`Chunk` (section storage backed by ported `PalettedContainer`), thread-safe `ChunkMap` (shared_mutex), `Level` scaffold, and **`PackedStorage` ported from horizon-core** (padded 64-bit words, checked reads/writes, fill/unpack, `ceil_log2`/`storage_len`) and core **`PalettedContainer`** ported (Single/List/Global palettes, vanilla bit-width thresholds, resize/onResize re-add, get/set/unpack); controller-driven parallel chunk access test passing. Full packed/parity `PalettedContainer` extras still TODO.
 - [ ] **Worldgen:** noise, density, biomes, features, structures/carvers — port with oracle comparisons against vanilla/Horizon outputs.
 - [ ] **Protocol/network:** codec/framing/encryption, packet definitions for 26.3 (777), client/server handshake/play flows.
@@ -98,6 +98,7 @@
 6. ~~Create a runnable Vulkan + SDL3 renderer with a real pipeline and smoke test.~~ ✅ (`facile_renderer_demo`, embedded SPIR-V triangle, `renderer_pipeline` test)
 7. ~~Port `horizon-core` geometry sweep/traversal primitives with tests.~~ ✅ (`sweep.hpp`, `traversal.hpp`, `sweep_port`, `traversal_port`)
 8. ~~Port `horizon-core` `VoxelShape` subsystem and movement helpers with tests.~~ ✅ (`shape.hpp`, `movement.hpp`, `shape_port`; 29/29 CTest green)
+9. ~~Implement the controller-core single-player vertical slice (input → workers → deterministic commit → snapshots).~~ ✅ (`snapshot.hpp`, `message_queue.hpp`, `simulation.hpp`, phased `IntegratedServer`, `facile_app --offscreen`, `single_player_loop`; 32/32 CTest green)
 
 ---
 *This is an AI-assisted rewrite plan. Validate each milestone against Horizon's behavior and project constraints before relying on it for releases.*
