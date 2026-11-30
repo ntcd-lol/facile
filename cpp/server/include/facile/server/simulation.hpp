@@ -125,7 +125,7 @@ class LocalPlayer {
 public:
   explicit LocalPlayer(facile::core::Vec3 spawn = {0.0, 64.0, 0.0}) { pose_.position = spawn; }
 
-  void apply(const InputState& input, double dt) {
+  void apply(const InputState& input, double dt, double ground_y = 64.0) {
     pose_.yaw = input.yaw;
     pose_.pitch = input.pitch;
     double wx = input.strafe;
@@ -145,8 +145,6 @@ public:
     constexpr double kGravity = 28.0;
     constexpr double kJumpSpeed = 8.0;
     constexpr double kDamping = 0.82;
-    constexpr double kGroundY = 64.0;
-
     pose_.velocity.x += dx * kAcceleration * dt;
     pose_.velocity.z += dz * kAcceleration * dt;
     pose_.velocity.y -= kGravity * dt;
@@ -154,8 +152,8 @@ public:
       pose_.velocity.y = kJumpSpeed;
 
     pose_.position = pose_.position + pose_.velocity * dt;
-    if (pose_.position.y <= kGroundY) {
-      pose_.position.y = kGroundY;
+    if (pose_.position.y <= ground_y) {
+      pose_.position.y = ground_y;
       pose_.velocity.y = 0.0;
       pose_.on_ground = true;
     } else {

@@ -113,7 +113,7 @@
 21. ~~**Add in-game pause menu.**~~ ✅ (Esc in captured play opens pause overlay with Back to Game/Quit Game, focus-loss regrab respects pause, HUD indicates pause state; controller/IntegratedServer pause ticks while menu is open)
 22. ~~**Add basic in-game options menu.**~~ ✅ (Pause menu Options opens simple FOV/Sensitivity controls with Done/Esc back; values applied to camera/sensitivity live; persisted to `facile_options.txt`)
 23. ~~**Add F3 debug overlay toggle and FPS counter.**~~ ✅ (F3 toggles debug HUD; shows FPS, tick, xyz, chunk count, capture/pause hint)
-24. **Consolidate the remaining duplicated density/volume support headers** into shared core modules *(in progress: added `facile/core/density_common.hpp` and deduped wrapping/java math helpers in arithmetic/cache/interpolation/noise_volume/power/rounding/slice; DensityVolume/SampleError type unification still pending)*, then continue parity probes for the full vanilla density graph. Audio, full networking, save parity, GPU lighting/shadows/chunk meshing, full options/keybind screens, and windowed interaction parity remain TODO.
+24. ~~**Consolidate the remaining duplicated density/volume support headers** into shared core modules~~ ✅ (density helper consolidation complete from prior wave); remaining parity probes for full vanilla density graph, audio, full networking, save/load, GPU lighting/shadows/chunk meshing, full options/keybind screens, and windowed interaction parity remain TODO.
 
 ---
 *This is an AI-assisted rewrite plan. Validate each milestone against Horizon's behavior and project constraints before relying on it for releases.*
