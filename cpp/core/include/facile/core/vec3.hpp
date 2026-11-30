@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <cstdint>
@@ -66,6 +67,8 @@ struct Vec3 {
   [[nodiscard]] Vec3 rotate_clockwise_90() const { return {-z, y, x}; }
   [[nodiscard]] Vec3 with_component(int axis, double value) const { Vec3 r=*this; if(axis==0)r.x=value; else if(axis==1)r.y=value; else r.z=value; return r; }
   [[nodiscard]] Vec3 align(bool ax, bool ay, bool az) const { return {ax?std::floor(x):x, ay?std::floor(y):y, az?std::floor(z):z}; }
+  [[nodiscard]] std::array<double,3> components() const { return {x,y,z}; }
+  [[nodiscard]] double component(int axis) const { return axis==0?x:(axis==1?y:z); }
 };
 
 struct AABB {
