@@ -12,6 +12,8 @@ int main() {
   if (clamp(5, 0, 3) != 3) { std::cerr << "clamp\n"; return 1; }
   if (positive_mod(-1, 16) != 15) { std::cerr << "positive_mod\n"; return 1; }
   if (lerp(0.0, 10.0, 0.25) != 2.5) { std::cerr << "lerp\n"; return 1; }
+  if (round(-2.5) != -2 || round(2.5) != 3 || round(0.5) != 1) { std::cerr << "round\n"; return 1; }
+  if (round_f32(-2.5f) != -2 || round_f32(2.5f) != 3) { std::cerr << "round_f32\n"; return 1; }
   std::cout << "ok\n";
   return 0;
 }

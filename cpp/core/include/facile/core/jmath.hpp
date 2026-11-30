@@ -35,6 +35,17 @@ namespace facile::core::jmath {
   return static_cast<std::int32_t>(std::floor(v));
 }
 
+// Java Math.round(float): int closest, ties toward +infinity; NaN->0; saturate (ported horizon-core jmath::round_f32).
+[[nodiscard]] inline std::int32_t round_f32(float a) {
+  return static_cast<std::int32_t>(std::floor(static_cast<double>(a) + 0.5));
+}
+
+// Java Math.round(double): nearest long, ties toward +infinity; NaN->0; saturating (ported jmath::round).
+[[nodiscard]] inline std::int64_t round(double x) {
+  const double f = std::floor(x);
+  return static_cast<std::int64_t>(x - f >= 0.5 ? f + 1.0 : f);
+}
+
 [[nodiscard]] inline std::int64_t floor_to_long(double v) {
   return static_cast<std::int64_t>(std::floor(v));
 }
