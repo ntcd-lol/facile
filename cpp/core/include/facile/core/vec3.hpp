@@ -61,6 +61,25 @@ struct AABB {
   [[nodiscard]] constexpr AABB offset(double dx, double dy, double dz) const {
     return {min_x + dx, min_y + dy, min_z + dz, max_x + dx, max_y + dy, max_z + dz};
   }
+
+  // horizon-core Aabb parity (subset).
+  [[nodiscard]] Vec3 min_position() const { return {min_x, min_y, min_z}; }
+  [[nodiscard]] Vec3 max_position() const { return {max_x, max_y, max_z}; }
+  [[nodiscard]] Vec3 size() const { return {max_x - min_x, max_y - min_y, max_z - min_z}; }
+  [[nodiscard]] double average_size() const { return (max_x-min_x + max_y-min_y + max_z-min_z) / 3.0; }
+  [[nodiscard]] Vec3 center() const { return min_position().lerp(max_position(), 0.5); }
+  [[nodiscard]] Vec3 bottom_center() const { auto c=center(); return {c.x, min_y, c.z}; }
+  [[nodiscard]] AABB move_by(const Vec3& o) const { return {min_x+o.x, min_y+o.y, min_z+o.z, max_x+o.x, max_y+o.y, max_z+o.z}; }
+  [[nodiscard]] AABB inflate(const Vec3& a) const { return {min_x-a.x, min_y-a.y, min_z-a.z, max_x+a.x, max_y+a.y, max_z+a.z}; }
+  [[nodiscard]] AABB deflate(const Vec3& a) const { return inflate(-a); }
+  [[nodiscard]] bool intersects_corners(const Vec3& min, const Vec3& max) const {
+    return min_x < max.x && max_x > min.x && min_y < max.y && max_y > min.y && min_z < max.z && max_z > min.z;
+  }
+  [[nodiscard]] bool contains(const Vec3& p) const { return p.x >= min_x && p.x < max_x && p.y >= min_y && p.y < max_y && p.z >= min_z && p.z < max_z; }
+  [[nodiscard]] bool has_nan() const { return std::isnan(min_x) || std::isnan(min_y) || std::isnan(min_z) || std::isnan(max_x) || std::isnan(max_y) || std::isnan(max_z); }
+  // Simplified of_size/unit_cube constructors.
+  static AABB of_size(const Vec3& center, const Vec3& size) { return {center.x - size.x/2.0, center.y - size.y/2.0, center.z - size.z/2.0, center.x + size.x/2.0, center.y + size.y/2.0, center.z + size.z/2.0}; }
+  static AABB unit_cube(const Vec3& lower) { return {lower.x, lower.y, lower.z, lower.x+1.0, lower.y+1.0, lower.z+1.0}; }
 };
 
 } // namespace facile::core
