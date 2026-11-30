@@ -57,7 +57,7 @@
 ## 3. Subsystem rewrite roadmap (high level)
 
 - [ ] **Core primitives:** math (Java-compat where parity requires: `jmath` equivalents), positions, random, NBT/SNBT, registry IDs, text/components.
-- [ ] **World/storage:** region/anvil format, chunk/paletted storage, block states, block entities, datafix hooks (as needed), save/load.
+- [ ] **World/storage:** region/anvil format, chunk/paletted storage, block states, block entities, datafix hooks (as needed), save/load. **(bootstrap started)** — added `ChunkSection`/`Chunk` scaffolds (16³ sections, fixed overworld section range, basic get/set block state).
 - [ ] **Worldgen:** noise, density, biomes, features, structures/carvers — port with oracle comparisons against vanilla/Horizon outputs.
 - [ ] **Protocol/network:** codec/framing/encryption, packet definitions for 26.3 (777), client/server handshake/play flows.
 - [ ] **Simulation:** entities, physics/collisions, items/inventory/containers, crafting, commands, redstone/block ticks, mobs/AI, combat, dimensions/portals.

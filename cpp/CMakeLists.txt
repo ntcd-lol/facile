@@ -98,4 +98,10 @@ if(FACILE_BUILD_TESTS)
   )
   target_link_libraries(facile_server_tests PRIVATE facile_server facile_core facile_world)
   add_test(NAME server COMMAND facile_server_tests)
+
+  add_executable(facile_world_chunk_tests
+    tests/world_chunk_test.cpp
+  )
+  target_link_libraries(facile_world_chunk_tests PRIVATE facile_world facile_core)
+  add_test(NAME world_chunk COMMAND facile_world_chunk_tests)
 endif()
