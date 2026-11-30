@@ -37,7 +37,7 @@ std::optional<T> traverse_blocks(const Vec3& start, const Vec3& end, std::size_t
     if (err) *err = TraversalError::NonFinite; throw std::invalid_argument("non-finite");
   }
   const double orig[3] = {origin.x, origin.y, origin.z};
-  std::int32_t position[3] = {floor_i32(orig[0]), floor_i32(orig[1]), floor_i32(orig[2])};
+  std::int32_t position[3] = {jmath::floor_i32(orig[0]), jmath::floor_i32(orig[1]), jmath::floor_i32(orig[2])};
   int sign[3];
   for (int i = 0; i < 3; ++i) sign[i] = delta[i] == 0.0 ? 0 : (delta[i] > 0 ? 1 : -1);
   double step[3];
