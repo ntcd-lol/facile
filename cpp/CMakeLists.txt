@@ -162,6 +162,12 @@ if(FACILE_BUILD_TESTS)
   target_link_libraries(facile_random_port_tests PRIVATE facile_core)
   add_test(NAME random_port COMMAND facile_random_port_tests)
 
+  add_executable(facile_ticks_port_tests
+    tests/ticks_port_test.cpp
+  )
+  target_link_libraries(facile_ticks_port_tests PRIVATE facile_core)
+  add_test(NAME ticks_port COMMAND facile_ticks_port_tests)
+
   add_executable(facile_block_box_iter_port_tests
     tests/block_box_iter_port_test.cpp
   )
