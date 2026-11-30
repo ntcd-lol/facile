@@ -1,14 +1,18 @@
 #pragma once
 
+#include <functional>
 #include <optional>
 #include <set>
+#include <string_view>
 #include <stdexcept>
 #include <string>
 
 #include "facile/core/nbt.hpp"
 #include "facile/core/position.hpp"
+#include "facile/core/ticks.hpp"
 #include "facile/world/block_state.hpp"
 #include "facile/world/saved_paletted.hpp"
+#include "facile/world/tick_data.hpp"
 
 namespace facile::world {
 
@@ -52,6 +56,26 @@ public:
   [[nodiscard]] facile::core::nbt::List legacy_entities() const {
     if (const Tag* e = root_.tag.get("entities")) if (auto* l = e->as_list()) return *l;
     return {};
+  }
+
+  // saved_ticks: chunk-retained scheduled ticks (Rust ChunkData::saved_ticks).
+  [[nodiscard]] facile::core::ChunkTicks saved_ticks(
+      TickKind kind, const std::function<std::optional<facile::core::TickTypeId>(const std::string&)>& resolve) const {
+    const facile::core::nbt::Tag* tag = root_.tag.get(std::string(tick_kind_field(kind)));
+    if (!tag) return facile::core::ChunkTicks{};
+    auto ticks = read_tick_list(*tag, resolve);
+    std::vector<facile::core::SavedTick> retained;
+    for (const auto& t : ticks) if (t.pos.chunk() == position_) retained.push_back(t);
+    return facile::core::ChunkTicks::from_saved(std::move(retained));
+  }
+
+  // set_saved_ticks (Rust ChunkData::set_saved_ticks).
+  void set_saved_ticks(TickKind kind, const std::vector<facile::core::SavedTick>& ticks,
+                       const std::function<std::optional<std::string>(facile::core::TickTypeId)>& name) {
+    for (const auto& t : ticks) if (t.pos.chunk() != position_) throw std::invalid_argument("saved tick is outside this chunk");
+    auto* map = root_.tag.as_compound();
+    if (!map) throw std::invalid_argument("chunk root is not compound");
+    (*map)[std::string(tick_kind_field(kind))] = write_tick_list(ticks, name);
   }
 
   [[nodiscard]] std::optional<BlockState> block(const facile::core::BlockPos& bp) const {
