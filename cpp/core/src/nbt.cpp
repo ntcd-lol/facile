@@ -259,4 +259,32 @@ Tag* Tag::get(const std::string& key) {
   return it == c->end() ? nullptr : &it->second;
 }
 
+bool operator==(const Tag& a, const Tag& b) {
+  if (a.value.index() != b.value.index()) return false;
+  switch (a.type()) {
+  case Type::End: return true;
+  case Type::Byte: return std::get<std::int8_t>(a.value) == std::get<std::int8_t>(b.value);
+  case Type::Short: return std::get<std::int16_t>(a.value) == std::get<std::int16_t>(b.value);
+  case Type::Int: return std::get<std::int32_t>(a.value) == std::get<std::int32_t>(b.value);
+  case Type::Long: return std::get<std::int64_t>(a.value) == std::get<std::int64_t>(b.value);
+  case Type::Float: return std::get<float>(a.value) == std::get<float>(b.value);
+  case Type::Double: return std::get<double>(a.value) == std::get<double>(b.value);
+  case Type::ByteArray: return std::get<std::vector<std::uint8_t>>(a.value) == std::get<std::vector<std::uint8_t>>(b.value);
+  case Type::String: return std::get<std::string>(a.value) == std::get<std::string>(b.value);
+  case Type::List: {
+    auto& x = *std::get<std::shared_ptr<List>>(a.value);
+    auto& y = *std::get<std::shared_ptr<List>>(b.value);
+    return x == y;
+  }
+  case Type::Compound: {
+    auto& x = *std::get<std::shared_ptr<Compound>>(a.value);
+    auto& y = *std::get<std::shared_ptr<Compound>>(b.value);
+    return x == y;
+  }
+  case Type::IntArray: return std::get<std::vector<std::int32_t>>(a.value) == std::get<std::vector<std::int32_t>>(b.value);
+  case Type::LongArray: return std::get<std::vector<std::int64_t>>(a.value) == std::get<std::vector<std::int64_t>>(b.value);
+  }
+  return false;
+}
+
 } // namespace facile::core::nbt

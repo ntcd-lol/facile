@@ -53,6 +53,8 @@ struct Tag {
   Tag() = default;
   explicit Tag(Storage v) : value(std::move(v)) {}
 
+  friend bool operator==(const Tag& a, const Tag& b);
+
   [[nodiscard]] Type type() const;
   [[nodiscard]] bool is_end() const { return std::holds_alternative<std::monostate>(value); }
 
