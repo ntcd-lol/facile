@@ -3,11 +3,13 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 
 #include "facile/core/nbt.hpp"
+#include "facile/world/heightmap.hpp"
 
 namespace facile::world {
 
@@ -79,6 +81,16 @@ inline constexpr int kChunkStatusMaxStructureDistance = 8;
 }
 
 [[nodiscard]] inline bool chunk_status_is_level_chunk(ChunkStatus s) { return s == ChunkStatus::Full; }
+
+// Heightmaps kept for a chunk at this status (Rust ChunkStatus::heightmaps).
+inline constexpr std::array<HeightmapType, 2> kChunkStatusWorldgenHeightmaps = {HeightmapType::WorldSurfaceWg, HeightmapType::OceanFloorWg};
+
+[[nodiscard]] inline std::span<const HeightmapType> chunk_status_heightmaps(ChunkStatus s) {
+  if (static_cast<std::uint8_t>(s) >= static_cast<std::uint8_t>(ChunkStatus::Terrain)) {
+    return std::span<const HeightmapType>(kChunkStatusFinalHeightmaps);
+  }
+  return std::span<const HeightmapType>(kChunkStatusWorldgenHeightmaps);
+}
 
 [[nodiscard]] inline facile::core::nbt::Tag chunk_status_to_nbt(ChunkStatus s) {
   return facile::core::nbt::Tag::string(std::string(chunk_status_name(s)));
