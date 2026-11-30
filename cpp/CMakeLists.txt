@@ -148,4 +148,10 @@ if(FACILE_BUILD_TESTS)
   )
   target_link_libraries(facile_packed_storage_port_tests PRIVATE facile_core)
   add_test(NAME packed_storage_port COMMAND facile_packed_storage_port_tests)
+
+  add_executable(facile_paletted_port_tests
+    tests/paletted_port_test.cpp
+  )
+  target_link_libraries(facile_paletted_port_tests PRIVATE facile_core)
+  add_test(NAME paletted_port COMMAND facile_paletted_port_tests)
 endif()
