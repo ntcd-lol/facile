@@ -140,6 +140,16 @@ struct AABB {
     const double dz = std::max(std::max(min_z - o.max_z, o.min_z - max_z), 0.0);
     return dx*dx + dy*dy + dz*dz;
   }
+  // with_min/with_max axis
+  [[nodiscard]] AABB with_min(int axis, double value) const { double mn[3]={min_x,min_y,min_z}; mn[axis]=value; return {mn[0],mn[1],mn[2],max_x,max_y,max_z}; }
+  [[nodiscard]] AABB with_max(int axis, double value) const { double mx[3]={max_x,max_y,max_z}; mx[axis]=value; return {min_x,min_y,min_z,mx[0],mx[1],mx[2]}; }
+  [[nodiscard]] double min(int axis) const { return axis==0?min_x:(axis==1?min_y:min_z); }
+  [[nodiscard]] double max(int axis) const { return axis==0?max_x:(axis==1?max_y:max_z); }
+  // inflate scalar
+  [[nodiscard]] AABB inflate(double amount) const { return inflate(Vec3{amount,amount,amount}); }
+  [[nodiscard]] AABB move_by(double dx, double dy, double dz) const { return offset(dx,dy,dz); }
+  // unit block at integer block pos
+  static AABB block(int bx, int by, int bz) { return {(double)bx,(double)by,(double)bz,(double)bx+1.0,(double)by+1.0,(double)bz+1.0}; }
   // Simplified of_size/unit_cube constructors.
   static AABB of_size(const Vec3& center, const Vec3& size) { return {center.x - size.x/2.0, center.y - size.y/2.0, center.z - size.z/2.0, center.x + size.x/2.0, center.y + size.y/2.0, center.z + size.z/2.0}; }
   static AABB unit_cube(const Vec3& lower) { return {lower.x, lower.y, lower.z, lower.x+1.0, lower.y+1.0, lower.z+1.0}; }
