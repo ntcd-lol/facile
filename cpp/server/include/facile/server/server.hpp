@@ -4,6 +4,7 @@
 #include "facile/core/message_queue.hpp"
 #include "facile/core/snapshot.hpp"
 #include "facile/server/simulation.hpp"
+#include "facile/world/generation.hpp"
 #include "facile/world/level.hpp"
 #include "facile/world/world.hpp"
 
@@ -54,9 +55,16 @@ public:
   [[nodiscard]] std::uint64_t commands_drained() const { return commands_drained_.load(std::memory_order_relaxed); }
 
 private:
+  struct GeneratedResult {
+    ChunkArtifact artifact;
+    facile::world::Chunk chunk;
+    bool generated = false;
+  };
+
   struct PendingArtifact {
     facile::core::ChunkPos pos;
-    std::shared_ptr<ChunkArtifact> result;
+    std::size_t index = 0;
+    std::shared_ptr<GeneratedResult> result;
   };
 
   void initialize_chunks();
@@ -64,6 +72,7 @@ private:
   Config config_;
   facile::world::World world_;
   facile::world::Level overworld_{"overworld"};
+  facile::world::OverworldGenerator generator_;
   facile::core::Controller controller_;
   facile::core::MessageQueue<SimCommand> commands_;
   facile::core::SnapshotBuffer<WorldSnapshot> snapshots_;
@@ -71,6 +80,7 @@ private:
   std::vector<facile::core::ChunkPos> loaded_chunks_;
   std::vector<PendingArtifact> pending_artifacts_;
   std::vector<ChunkArtifact> committed_artifacts_;
+  std::shared_ptr<const std::vector<ChunkArtifact>> previous_artifacts_;
   InputState input_{};
   std::uint64_t last_command_sequence_ = 0;
   std::atomic<std::uint64_t> commands_drained_{0};

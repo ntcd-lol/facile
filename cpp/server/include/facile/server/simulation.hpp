@@ -1,6 +1,7 @@
 #pragma once
 
 #include "facile/core/vec3.hpp"
+#include "facile/world/chunk.hpp"
 
 #include <bit>
 #include <cmath>
@@ -35,6 +36,11 @@ struct ChunkArtifact {
   std::int32_t z = 0;
   std::uint64_t hash = 0;
   std::uint32_t revision = 0;
+  std::int32_t min_height = 0;
+  std::int32_t max_height = 0;
+  double average_height = 0.0;
+  std::uint32_t mesh_vertices = 0;
+  std::uint64_t mesh_hash = 0;
 };
 
 struct ChunkSnapshot {
@@ -42,6 +48,11 @@ struct ChunkSnapshot {
   std::int32_t z = 0;
   std::uint64_t hash = 0;
   std::uint32_t revision = 0;
+  std::int32_t min_height = 0;
+  std::int32_t max_height = 0;
+  double average_height = 0.0;
+  std::uint32_t mesh_vertices = 0;
+  std::uint64_t mesh_hash = 0;
 };
 
 struct WorldSnapshot {

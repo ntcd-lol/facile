@@ -32,6 +32,11 @@ public:
     return chunk;
   }
 
+  void put(const facile::core::ChunkPos& pos, ChunkPtr chunk) {
+    std::unique_lock lock(mu_);
+    chunks_[key(pos)] = std::move(chunk);
+  }
+
   ChunkPtr get(const facile::core::ChunkPos& pos) const {
     std::shared_lock lock(mu_);
     auto it = chunks_.find(key(pos));

@@ -1,20 +1,29 @@
 #include "facile/server/server.hpp"
 
+#include <bit>
 #include <utility>
 
 namespace facile::server {
 
 namespace {
 
-[[nodiscard]] ChunkArtifact generate_artifact(std::int64_t seed, facile::core::ChunkPos pos,
-                                              std::uint32_t revision) {
-  return ChunkArtifact{pos.x, pos.z, chunk_hash(seed, pos.x, pos.z, revision), revision};
+[[nodiscard]] std::uint64_t mesh_hash(const facile::world::ChunkMesh& mesh) {
+  std::uint64_t hash = detail::kFnvOffset;
+  for (const facile::world::SurfaceVertex& vertex : mesh.vertices) {
+    hash = detail::mix64(hash, std::bit_cast<std::uint32_t>(vertex.x));
+    hash = detail::mix64(hash, std::bit_cast<std::uint32_t>(vertex.y));
+    hash = detail::mix64(hash, std::bit_cast<std::uint32_t>(vertex.z));
+  }
+  return hash;
 }
 
 } // namespace
 
 IntegratedServer::IntegratedServer(Config config)
     : config_(config),
+      world_(),
+      overworld_("overworld"),
+      generator_(config.seed),
       controller_([&] {
         facile::core::Controller::Config cc;
         cc.worker_threads = config.worker_threads;
@@ -58,14 +67,35 @@ void IntegratedServer::start() {
     // Workers only produce detached artifacts. Authoritative state is untouched
     // until post_simulate commits results in deterministic chunk order.
     const std::uint32_t revision = static_cast<std::uint32_t>(tick / 4U);
+    const auto previous = previous_artifacts_;
+    const auto generator = generator_;
     auto group = std::make_shared<facile::core::JobGroup>();
     pending_artifacts_.reserve(loaded_chunks_.size());
-    for (const facile::core::ChunkPos pos : loaded_chunks_) {
-      auto result = std::make_shared<ChunkArtifact>();
-      controller.submit_tracked(group, [seed = config_.seed, pos, revision, result] {
-        *result = generate_artifact(seed, pos, revision);
+
+    for (std::size_t i = 0; i < loaded_chunks_.size(); ++i) {
+      const facile::core::ChunkPos pos = loaded_chunks_[i];
+      auto result = std::make_shared<GeneratedResult>();
+      controller.submit_tracked(group, [generator, pos, revision, previous, i, result] {
+        if (previous && i < previous->size() && (*previous)[i].revision == revision) {
+          result->artifact = (*previous)[i];
+          return;
+        }
+        const facile::world::ChunkSummary summary = generator.summarize(pos);
+        facile::world::Chunk chunk = generator.generate_chunk(pos);
+        const facile::world::ChunkMesh mesh = generator.build_surface_mesh(pos);
+        result->artifact = ChunkArtifact{pos.x,
+                                         pos.z,
+                                         summary.hash,
+                                         revision,
+                                         summary.min_height,
+                                         summary.max_height,
+                                         summary.average_height,
+                                         static_cast<std::uint32_t>(mesh.vertex_count()),
+                                         mesh_hash(mesh)};
+        result->chunk = std::move(chunk);
+        result->generated = true;
       });
-      pending_artifacts_.push_back(PendingArtifact{pos, std::move(result)});
+      pending_artifacts_.push_back(PendingArtifact{pos, i, std::move(result)});
     }
     group->wait();
   };
@@ -78,9 +108,15 @@ void IntegratedServer::start() {
     std::vector<ChunkArtifact> committed;
     committed.reserve(pending_artifacts_.size());
     for (const PendingArtifact& pending : pending_artifacts_) {
-      committed.push_back(*pending.result);
+      committed.push_back(pending.result->artifact);
+      if (!pending.result->generated) continue;
+      overworld_.chunks().put(
+          pending.pos,
+          std::make_shared<facile::world::Chunk>(std::move(pending.result->chunk)));
     }
     committed_artifacts_ = std::move(committed);
+    previous_artifacts_ =
+        std::make_shared<const std::vector<ChunkArtifact>>(committed_artifacts_);
 
     const double dt = std::chrono::duration<double>(config_.tick_interval).count();
     player_.apply(input_, dt);
@@ -89,6 +125,10 @@ void IntegratedServer::start() {
     std::uint64_t hash = player_.hash();
     for (const ChunkArtifact& artifact : committed_artifacts_) {
       hash = detail::mix64(hash, artifact.hash);
+      hash = detail::mix64(hash, artifact.mesh_hash);
+      hash = detail::mix64(hash, detail::hash_i32(artifact.min_height));
+      hash = detail::mix64(hash, detail::hash_i32(artifact.max_height));
+      hash = detail::mix64(hash, detail::hash_double(artifact.average_height));
       hash = detail::mix64(hash, static_cast<std::uint64_t>(artifact.revision));
     }
     state_hash_.store(hash, std::memory_order_release);
@@ -101,8 +141,15 @@ void IntegratedServer::start() {
     snapshot.player = player_.pose();
     snapshot.chunks.reserve(committed_artifacts_.size());
     for (const ChunkArtifact& artifact : committed_artifacts_) {
-      snapshot.chunks.push_back(
-          ChunkSnapshot{artifact.x, artifact.z, artifact.hash, artifact.revision});
+      snapshot.chunks.push_back(ChunkSnapshot{artifact.x,
+                                              artifact.z,
+                                              artifact.hash,
+                                              artifact.revision,
+                                              artifact.min_height,
+                                              artifact.max_height,
+                                              artifact.average_height,
+                                              artifact.mesh_vertices,
+                                              artifact.mesh_hash});
     }
     snapshot.state_hash = state_hash_.load(std::memory_order_acquire);
     snapshots_.publish(std::move(snapshot));
