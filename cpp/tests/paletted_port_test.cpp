@@ -50,9 +50,42 @@ int main() {
   n.set(2, 200);
   auto np = n.pack();
   if (np.bits == 0) { std::cerr << "pack bits\n"; return 1; }
-  if (np.palette.size() < 3) { /* includes air 0 + 100 + 200 at least */ }
   auto nw = n.to_wire();
   if (nw.palette.empty() && !nw.bits) { std::cerr << "to_wire\n"; return 1; }
+
+  // to_wire -> from_wire round trip.
+  {
+    auto strat = PalettedStrategy::blocks(15);
+    PalettedContainer src(strat, 0);
+    src.set(0, 100); src.set(1, 100); src.set(2, 200); src.set(3, 300);
+    auto w = src.to_wire();
+    auto rt = PalettedContainer::from_wire(strat, w.bits, w.palette, w.words);
+    for (std::size_t i = 0; i < strat.entries(); ++i) if (rt.get(i) != src.get(i)) { std::cerr << "from_wire rt\n"; return 1; }
+  }
+  // pack -> from_packed round trip.
+  {
+    auto strat = PalettedStrategy::blocks(15);
+    PalettedContainer src(strat, 0);
+    src.set(0, 100); src.set(2, 200); src.set(3, 300);
+    auto pk = src.pack();
+    auto rt = PalettedContainer::from_packed(strat, pk.palette, pk.data);
+    for (std::size_t i = 0; i < strat.entries(); ++i) if (rt.get(i) != src.get(i)) { std::cerr << "from_packed rt\n"; return 1; }
+  }
+  // from_values.
+  {
+    auto strat = PalettedStrategy::blocks(15);
+    std::vector<std::uint32_t> vals(strat.entries(), 0);
+    vals[0] = 9; vals[1] = 9; vals[5] = 7;
+    auto c = PalettedContainer::from_values(strat, vals);
+    if (c.get(0) != 9 || c.get(5) != 7 || c.get(6) != 0) { std::cerr << "from_values\n"; return 1; }
+  }
+  // maybe_has.
+  {
+    PalettedContainer m(PalettedStrategy::blocks(15), 0);
+    m.set(3, 42);
+    if (!m.maybe_has([](std::uint32_t v){ return v == 42; })) return 1;
+    if (m.maybe_has([](std::uint32_t v){ return v == 999; })) return 1;
+  }
 
   std::cout << "ok\n";
   return 0;

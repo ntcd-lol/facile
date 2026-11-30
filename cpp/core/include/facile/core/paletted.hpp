@@ -1,7 +1,10 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <optional>
+#include <stdexcept>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -116,6 +119,93 @@ public:
     const std::uint32_t first = get(0);
     for (std::size_t i = 1; i < n; ++i) if (get(i) != first) return std::nullopt;
     return first;
+  }
+
+  // PalettedContainer.read: `bits`, palette VarInt entries (single one for bits==0, none for global), longs.
+  static PalettedContainer from_wire(PalettedStrategy strategy, std::uint8_t bits,
+                                     std::vector<std::uint32_t> palette, std::vector<std::uint64_t> words) {
+    const PaletteConfig cfg = strategy.config(bits);
+    const std::uint8_t storage_bits = strategy.storage_bits(cfg);
+    const std::size_t entries = strategy.entries();
+    const std::size_t expected = storage_len(storage_bits, entries);
+    if (words.size() != expected) throw std::invalid_argument("PalettedContainer::from_wire bad storage");
+    PalettedContainer result(strategy, 0);
+    switch (cfg.kind) {
+    case PaletteConfigKind::Single:
+      if (palette.size() != 1) throw std::invalid_argument("PalettedContainer::from_wire bad palette");
+      result.palette_ = Single{palette[0]};
+      result.bits_ = 0;
+      return result;
+    case PaletteConfigKind::List:
+      if (palette.empty() || palette.size() > (std::size_t(1) << cfg.bits))
+        throw std::invalid_argument("PalettedContainer::from_wire bad palette");
+      result.palette_ = List{std::move(palette)};
+      result.bits_ = cfg.bits;
+      result.words_ = std::move(words);
+      result.check_indices();
+      return result;
+    case PaletteConfigKind::Global:
+      result.palette_ = Global{};
+      result.bits_ = storage_bits;
+      result.words_ = std::move(words);
+      return result;
+    }
+    throw std::invalid_argument("PalettedContainer::from_wire unknown config");
+  }
+
+  // PalettedContainer::from_packed: from saved form (palette + optional data).
+  static PalettedContainer from_packed(PalettedStrategy strategy, std::vector<std::uint32_t> palette,
+                                       const std::optional<std::vector<std::uint64_t>>& data) {
+    if (palette.empty()) throw std::invalid_argument("PalettedContainer::from_packed empty palette");
+    const PaletteConfig cfg = strategy.config(ceil_log2(palette.size()));
+    const std::size_t entries = strategy.entries();
+    std::uint8_t disc_bits = 0;
+    switch (cfg.kind) {
+    case PaletteConfigKind::Single:
+      return PalettedContainer(strategy, palette[0]);
+    case PaletteConfigKind::List: disc_bits = cfg.bits; break;
+    case PaletteConfigKind::Global: disc_bits = ceil_log2(palette.size()); break;
+    }
+    if (!data) throw std::invalid_argument("PalettedContainer::from_packed missing data");
+    const std::size_t expected = storage_len(disc_bits, entries);
+    if (data->size() != expected) throw std::invalid_argument("PalettedContainer::from_packed bad storage");
+    if (cfg.kind == PaletteConfigKind::List) {
+      PalettedContainer result(strategy, 0);
+      result.palette_ = List{std::move(palette)};
+      result.bits_ = disc_bits;
+      result.words_ = *data;
+      result.check_indices();
+      return result;
+    }
+    std::vector<std::uint32_t> ids;
+    ids.reserve(entries);
+    for (std::size_t i = 0; i < entries; ++i) {
+      const std::uint32_t index = read_word(*data, disc_bits, i);
+      if (index >= palette.size()) throw std::invalid_argument("PalettedContainer::from_packed bad index");
+      ids.push_back(index);
+    }
+    return build(strategy, std::move(palette), ids);
+  }
+
+  // PalettedContainer::from_values: smallest configuration for distinct count, first-occurrence ids.
+  static PalettedContainer from_values(PalettedStrategy strategy, const std::vector<std::uint32_t>& values) {
+    const std::size_t entries = strategy.entries();
+    if (values.size() != entries) throw std::invalid_argument("PalettedContainer::from_values bad length");
+    auto [palette, ids] = palette_ids(values);
+    return build(strategy, std::move(palette), ids);
+  }
+
+  // maybeHas: palette entries no longer used still count.
+  template <class Pred>
+  [[nodiscard]] bool maybe_has(Pred predicate) const {
+    if (auto* s = std::get_if<Single>(&palette_)) return predicate(s->value);
+    if (auto* l = std::get_if<List>(&palette_)) {
+      for (std::uint32_t v : l->values) if (predicate(v)) return true;
+      return false;
+    }
+    const std::size_t n = std::size_t(1) << std::min<std::uint8_t>(bits_, 31);
+    for (std::size_t i = 0; i < n; ++i) if (predicate(static_cast<std::uint32_t>(i))) return true;
+    return false;
   }
 
   // PalettedContainer.write: leading bits byte, palette entries (none for global), raw longs.
@@ -270,6 +360,66 @@ private:
     bits_ = storage_bits;
     words_ = std::move(words);
     return id;
+  }
+
+  void check_indices() const {
+    auto* l = std::get_if<List>(&palette_);
+    if (!l) return;
+    const std::size_t len = l->values.size();
+    const std::size_t entries = strategy_.entries();
+    for (std::size_t i = 0; i < entries; ++i) {
+      if (read_word(words_, bits_, i) >= len) throw std::invalid_argument("PalettedContainer bad index");
+    }
+  }
+
+  [[nodiscard]] static std::pair<std::vector<std::uint32_t>, std::vector<std::uint32_t>>
+  palette_ids(const std::vector<std::uint32_t>& values) {
+    std::vector<std::uint32_t> palette;
+    std::vector<std::uint32_t> ids;
+    ids.reserve(values.size());
+    for (std::uint32_t v : values) {
+      std::size_t id = palette.size();
+      bool found = false;
+      for (std::size_t i = 0; i < palette.size(); ++i) if (palette[i] == v) { id = i; found = true; break; }
+      if (!found) palette.push_back(v);
+      ids.push_back(static_cast<std::uint32_t>(id));
+    }
+    return {palette, ids};
+  }
+
+  [[nodiscard]] static std::vector<std::uint64_t> pack_words(std::uint8_t bits, std::size_t entries,
+                                                             const std::vector<std::uint32_t>& ids) {
+    std::vector<std::uint64_t> words(storage_len(bits, entries), 0);
+    for (std::size_t i = 0; i < entries; ++i) write_word(words, bits, i, ids[i]);
+    return words;
+  }
+
+  [[nodiscard]] static PalettedContainer build(PalettedStrategy strategy, std::vector<std::uint32_t> palette,
+                                               const std::vector<std::uint32_t>& ids) {
+    const PaletteConfig cfg = strategy.config(ceil_log2(palette.size()));
+    const std::size_t entries = strategy.entries();
+    switch (cfg.kind) {
+    case PaletteConfigKind::Single:
+      return PalettedContainer(strategy, palette[0]);
+    case PaletteConfigKind::List: {
+      PalettedContainer result(strategy, 0);
+      result.palette_ = List{std::move(palette)};
+      result.bits_ = cfg.bits;
+      result.words_ = pack_words(cfg.bits, entries, ids);
+      return result;
+    }
+    case PaletteConfigKind::Global: {
+      PalettedContainer result(strategy, 0);
+      std::vector<std::uint32_t> values;
+      values.reserve(entries);
+      for (std::uint32_t id : ids) values.push_back(palette[id]);
+      result.palette_ = Global{};
+      result.bits_ = strategy.global_bits;
+      result.words_ = pack_words(strategy.global_bits, entries, values);
+      return result;
+    }
+    }
+    return PalettedContainer(strategy, 0);
   }
 
   PalettedStrategy strategy_;
