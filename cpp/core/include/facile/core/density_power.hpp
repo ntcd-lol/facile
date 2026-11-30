@@ -14,6 +14,7 @@
 #include <variant>
 #include <vector>
 
+#include "facile/core/density_common.hpp"
 #include "facile/core/jmath.hpp"
 
 namespace facile::core {
@@ -57,13 +58,13 @@ struct ValueResult {
 using VolumeResult = std::optional<SampleError>;
 
 [[nodiscard]] inline std::int32_t wrapping_add_i32(std::int32_t a, std::int32_t b) noexcept {
-  return static_cast<std::int32_t>(static_cast<std::uint32_t>(a) + static_cast<std::uint32_t>(b));
+  return density_detail::wrapping_add(a, b);
 }
 [[nodiscard]] inline std::int32_t wrapping_sub_i32(std::int32_t a, std::int32_t b) noexcept {
-  return static_cast<std::int32_t>(static_cast<std::uint32_t>(a) - static_cast<std::uint32_t>(b));
+  return density_detail::wrapping_sub(a, b);
 }
 [[nodiscard]] inline std::int32_t wrapping_mul_i32(std::int32_t a, std::int32_t b) noexcept {
-  return static_cast<std::int32_t>(static_cast<std::uint32_t>(a) * static_cast<std::uint32_t>(b));
+  return density_detail::wrapping_mul(a, b);
 }
 
 // Bounded strided density volume; flat layout is Z, X, Y (Y innermost).

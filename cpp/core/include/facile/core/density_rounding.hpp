@@ -13,6 +13,8 @@
 #include <utility>
 #include <vector>
 
+#include "facile/core/density_common.hpp"
+
 namespace facile::core {
 
 enum class DensityAxis : std::size_t { X = 0, Y = 1, Z = 2 };
@@ -77,12 +79,9 @@ class DensityVolume {
 
   [[nodiscard]] std::int32_t coordinate(DensityAxis axis, std::size_t index) const noexcept {
     const auto a = static_cast<std::size_t>(axis);
-    // Java i32 wrapping multiply and add.
-    const std::uint32_t bits =
-        static_cast<std::uint32_t>(minimum_[a]) +
-        static_cast<std::uint32_t>(static_cast<std::int32_t>(index)) *
-            static_cast<std::uint32_t>(steps_[a]);
-    return std::bit_cast<std::int32_t>(bits);
+    return density_detail::wrapping_add(
+        minimum_[a],
+        density_detail::wrapping_mul(static_cast<std::int32_t>(index), steps_[a]));
   }
 
   std::array<std::size_t, 3> sizes_{};

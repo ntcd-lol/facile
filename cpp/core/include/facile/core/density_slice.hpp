@@ -14,6 +14,8 @@
 #include <variant>
 #include <vector>
 
+#include "facile/core/density_common.hpp"
+
 namespace facile::core {
 
 enum class DensityError {
@@ -74,13 +76,9 @@ class DensityVolume {
 
   // Rust uses wrapping_add / wrapping_mul on i32 coordinates.
   [[nodiscard]] std::int32_t coordinate(std::size_t axis, std::size_t index) const {
-    const auto left = static_cast<std::uint32_t>(minimum_[axis]);
-    const auto right = static_cast<std::uint32_t>(static_cast<std::uint32_t>(index) *
-                                                  static_cast<std::uint32_t>(steps_[axis]));
-    const auto wrapped = left + right;
-    constexpr auto sign_bit = static_cast<std::uint32_t>(1U << 31);
-    if ((wrapped & sign_bit) == 0) return static_cast<std::int32_t>(wrapped);
-    return static_cast<std::int32_t>(static_cast<std::int64_t>(wrapped) - 0x1'0000'0000LL);
+    return density_detail::wrapping_add(
+        minimum_[axis],
+        density_detail::wrapping_mul(static_cast<std::int32_t>(index), steps_[axis]));
   }
 
   friend bool operator==(const DensityVolume&, const DensityVolume&) = default;
