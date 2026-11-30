@@ -251,4 +251,155 @@ if(FACILE_BUILD_TESTS)
   )
   target_link_libraries(facile_draw_list_tests PRIVATE facile_renderer)
   add_test(NAME draw_list COMMAND facile_draw_list_tests)
+
+  add_executable(facile_generation_port_tests
+    tests/generation_port_test.cpp
+  )
+  target_link_libraries(facile_generation_port_tests PRIVATE facile_world facile_core)
+  add_test(NAME generation_port COMMAND facile_generation_port_tests)
+
+  # Parallel Rust-file ports produced by the multi-agent wave.
+  add_executable(facile_noise_volume_port_tests tests/noise_volume_port_test.cpp)
+  target_link_libraries(facile_noise_volume_port_tests PRIVATE facile_core)
+  add_test(NAME noise_volume_port COMMAND facile_noise_volume_port_tests)
+
+  add_executable(facile_random_hash_port_tests tests/random_hash_port_test.cpp)
+  target_link_libraries(facile_random_hash_port_tests PRIVATE facile_core)
+  add_test(NAME random_hash_port COMMAND facile_random_hash_port_tests)
+
+  add_executable(facile_density_arithmetic_port_tests tests/density_arithmetic_port_test.cpp)
+  target_link_libraries(facile_density_arithmetic_port_tests PRIVATE facile_core)
+  add_test(NAME density_arithmetic_port COMMAND facile_density_arithmetic_port_tests)
+
+  add_executable(facile_packet_handshake_port_tests tests/packet_handshake_port_test.cpp)
+  target_link_libraries(facile_packet_handshake_port_tests PRIVATE facile_protocol facile_core)
+  add_test(NAME packet_handshake_port COMMAND facile_packet_handshake_port_tests)
+
+  add_executable(facile_density_interval_port_tests tests/density_interval_port_test.cpp)
+  target_link_libraries(facile_density_interval_port_tests PRIVATE facile_core)
+  add_test(NAME density_interval_port COMMAND facile_density_interval_port_tests)
+
+  add_executable(facile_item_cooldowns_port_tests tests/item_cooldowns_port_test.cpp)
+  target_link_libraries(facile_item_cooldowns_port_tests PRIVATE facile_world facile_core)
+  add_test(NAME item_cooldowns_port COMMAND facile_item_cooldowns_port_tests)
+
+  add_executable(facile_tick_generation_port_tests tests/tick_generation_port_test.cpp)
+  target_link_libraries(facile_tick_generation_port_tests PRIVATE facile_core)
+  add_test(NAME tick_generation_port COMMAND facile_tick_generation_port_tests)
+
+  add_executable(facile_density_power_port_tests tests/density_power_port_test.cpp)
+  target_link_libraries(facile_density_power_port_tests PRIVATE facile_core)
+  add_test(NAME density_power_port COMMAND facile_density_power_port_tests)
+
+  add_executable(facile_powder_snow_collision_port_tests tests/powder_snow_collision_port_test.cpp)
+  target_link_libraries(facile_powder_snow_collision_port_tests PRIVATE facile_world facile_core)
+  add_test(NAME powder_snow_collision_port COMMAND facile_powder_snow_collision_port_tests)
+
+  add_executable(facile_tick_heap_port_tests tests/tick_heap_port_test.cpp)
+  target_link_libraries(facile_tick_heap_port_tests PRIVATE facile_core)
+  add_test(NAME tick_heap_port COMMAND facile_tick_heap_port_tests)
+
+  add_executable(facile_density_slice_port_tests tests/density_slice_port_test.cpp)
+  target_link_libraries(facile_density_slice_port_tests PRIVATE facile_core)
+  add_test(NAME density_slice_port COMMAND facile_density_slice_port_tests)
+
+  add_executable(facile_packet_status_port_tests tests/packet_status_port_test.cpp)
+  target_link_libraries(facile_packet_status_port_tests PRIVATE facile_protocol facile_core)
+  add_test(NAME packet_status_port COMMAND facile_packet_status_port_tests)
+
+  add_executable(facile_density_spline_port_tests tests/density_spline_port_test.cpp)
+  target_link_libraries(facile_density_spline_port_tests PRIVATE facile_core)
+  add_test(NAME density_spline_port COMMAND facile_density_spline_port_tests)
+
+  add_executable(facile_density_cache_port_tests tests/density_cache_port_test.cpp)
+  target_link_libraries(facile_density_cache_port_tests PRIVATE facile_core)
+  add_test(NAME density_cache_port COMMAND facile_density_cache_port_tests)
+
+  add_executable(facile_carving_ellipsoid_port_tests tests/carving_ellipsoid_port_test.cpp)
+  target_link_libraries(facile_carving_ellipsoid_port_tests PRIVATE facile_core)
+  add_test(NAME carving_ellipsoid_port COMMAND facile_carving_ellipsoid_port_tests)
+
+  add_executable(facile_item_stack_storage_port_tests tests/item_stack_storage_port_test.cpp)
+  target_link_libraries(facile_item_stack_storage_port_tests PRIVATE facile_world facile_core)
+  add_test(NAME item_stack_storage_port COMMAND facile_item_stack_storage_port_tests)
+
+  add_executable(facile_fluid_shape_port_tests tests/fluid_shape_port_test.cpp)
+  target_link_libraries(facile_fluid_shape_port_tests PRIVATE facile_world facile_core)
+  add_test(NAME fluid_shape_port COMMAND facile_fluid_shape_port_tests)
+
+  add_executable(facile_text_component_port_tests tests/text_component_port_test.cpp)
+  target_link_libraries(facile_text_component_port_tests PRIVATE facile_core)
+  add_test(NAME text_component_port COMMAND facile_text_component_port_tests)
+
+  add_executable(facile_interaction_shapes_port_tests tests/interaction_shapes_port_test.cpp)
+  target_link_libraries(facile_interaction_shapes_port_tests PRIVATE facile_world facile_core)
+  add_test(NAME interaction_shapes_port COMMAND facile_interaction_shapes_port_tests)
+
+  add_executable(facile_fluid_occupancy_port_tests tests/fluid_occupancy_port_test.cpp)
+  target_link_libraries(facile_fluid_occupancy_port_tests PRIVATE facile_world facile_core)
+  add_test(NAME fluid_occupancy_port COMMAND facile_fluid_occupancy_port_tests)
+
+  add_executable(facile_biome_seed_hash_port_tests tests/biome_seed_hash_port_test.cpp)
+  target_link_libraries(facile_biome_seed_hash_port_tests PRIVATE facile_core)
+  add_test(NAME biome_seed_hash_port COMMAND facile_biome_seed_hash_port_tests)
+
+  add_executable(facile_item_durability_port_tests tests/item_durability_port_test.cpp)
+  target_link_libraries(facile_item_durability_port_tests PRIVATE facile_world facile_core)
+  add_test(NAME item_durability_port COMMAND facile_item_durability_port_tests)
+
+  add_executable(facile_geometry_border_port_tests tests/geometry_border_port_test.cpp)
+  target_link_libraries(facile_geometry_border_port_tests PRIVATE facile_core)
+  add_test(NAME geometry_border_port COMMAND facile_geometry_border_port_tests)
+
+  add_executable(facile_noise_stack_port_tests tests/noise_stack_port_test.cpp)
+  target_link_libraries(facile_noise_stack_port_tests PRIVATE facile_core)
+  add_test(NAME noise_stack_port COMMAND facile_noise_stack_port_tests)
+
+  add_executable(facile_hash_ops_port_tests tests/hash_ops_port_test.cpp)
+  target_link_libraries(facile_hash_ops_port_tests PRIVATE facile_protocol facile_core)
+  add_test(NAME hash_ops_port COMMAND facile_hash_ops_port_tests)
+
+  add_executable(facile_buf_codec_port_tests tests/buf_codec_port_test.cpp)
+  target_link_libraries(facile_buf_codec_port_tests PRIVATE facile_protocol facile_core)
+  add_test(NAME buf_codec_port COMMAND facile_buf_codec_port_tests)
+
+  add_executable(facile_food_properties_port_tests tests/food_properties_port_test.cpp)
+  target_link_libraries(facile_food_properties_port_tests PRIVATE facile_world facile_core)
+  add_test(NAME food_properties_port COMMAND facile_food_properties_port_tests)
+
+  add_executable(facile_random_owner_port_tests tests/random_owner_port_test.cpp)
+  target_link_libraries(facile_random_owner_port_tests PRIVATE facile_core)
+  add_test(NAME random_owner_port COMMAND facile_random_owner_port_tests)
+
+  add_executable(facile_density_rounding_port_tests tests/density_rounding_port_test.cpp)
+  target_link_libraries(facile_density_rounding_port_tests PRIVATE facile_core)
+  add_test(NAME density_rounding_port COMMAND facile_density_rounding_port_tests)
+
+  add_executable(facile_tick_index_port_tests tests/tick_index_port_test.cpp)
+  target_link_libraries(facile_tick_index_port_tests PRIVATE facile_core)
+  add_test(NAME tick_index_port COMMAND facile_tick_index_port_tests)
+
+  add_executable(facile_noise_simplex_port_tests tests/noise_simplex_port_test.cpp)
+  target_link_libraries(facile_noise_simplex_port_tests PRIVATE facile_core)
+  add_test(NAME noise_simplex_port COMMAND facile_noise_simplex_port_tests)
+
+  add_executable(facile_density_interpolation_port_tests tests/density_interpolation_port_test.cpp)
+  target_link_libraries(facile_density_interpolation_port_tests PRIVATE facile_core)
+  add_test(NAME density_interpolation_port COMMAND facile_density_interpolation_port_tests)
+
+  add_executable(facile_random_ordered_port_tests tests/random_ordered_port_test.cpp)
+  target_link_libraries(facile_random_ordered_port_tests PRIVATE facile_core)
+  add_test(NAME random_ordered_port COMMAND facile_random_ordered_port_tests)
+
+  add_executable(facile_noise_normal_port_tests tests/noise_normal_port_test.cpp)
+  target_link_libraries(facile_noise_normal_port_tests PRIVATE facile_core)
+  add_test(NAME noise_normal_port COMMAND facile_noise_normal_port_tests)
+
+  add_executable(facile_density_selection_port_tests tests/density_selection_port_test.cpp)
+  target_link_libraries(facile_density_selection_port_tests PRIVATE facile_core)
+  add_test(NAME density_selection_port COMMAND facile_density_selection_port_tests)
+
+  add_executable(facile_noise_perlin_port_tests tests/noise_perlin_port_test.cpp)
+  target_link_libraries(facile_noise_perlin_port_tests PRIVATE facile_core)
+  add_test(NAME noise_perlin_port COMMAND facile_noise_perlin_port_tests)
 endif()

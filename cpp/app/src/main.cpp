@@ -88,7 +88,9 @@ int main(int argc, char** argv) {
         std::vector<facile::renderer::ChunkView> views;
         views.reserve(snapshot->chunks.size());
         for (const auto& chunk : snapshot->chunks) {
-          views.push_back(facile::renderer::ChunkView{chunk.x, chunk.z, chunk.hash});
+          views.push_back(facile::renderer::ChunkView{
+              chunk.x, chunk.z, chunk.hash,
+              static_cast<float>(chunk.average_height)});
         }
 
         facile::renderer::Camera camera;

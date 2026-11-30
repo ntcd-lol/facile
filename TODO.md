@@ -100,6 +100,9 @@
 8. ~~Port `horizon-core` `VoxelShape` subsystem and movement helpers with tests.~~ ✅ (`shape.hpp`, `movement.hpp`, `shape_port`; 29/29 CTest green)
 9. ~~Implement the controller-core single-player vertical slice (input → workers → deterministic commit → snapshots).~~ ✅ (`snapshot.hpp`, `message_queue.hpp`, `simulation.hpp`, phased `IntegratedServer`, `facile_app --offscreen`, `single_player_loop`; 32/32 CTest green)
 10. ~~Connect snapshots to the Vulkan presentation path with a pure draw-list builder.~~ ✅ (`draw_list.hpp`, `Renderer::render_draw_list`, GPU smoke run of `facile_app`; 33/33 CTest green)
+11. ~~Generate real chunks on controller-scheduled workers and publish their summaries through immutable snapshots.~~ ✅ (`generation.hpp`: deterministic overworld columns + surface mesh; `ChunkMap::put`, generated chunks committed on the controller, height/mesh fields in `ChunkArtifact`/`ChunkSnapshot`, `generation_port`; commit `1ce11c2d71`; 34/34 CTest green)
+12. ~~**Parallel port wave:** 36 sub-agents each ported one Rust file from `horizon-core`, `horizon-world`, `horizon-protocol` or `horizon-items` into a header-only C++ module plus a standalone test. Parent session registered all targets, resolved MSVC C++20 issues and Rust-equivalent expectations.~~ ✅ (70/70 CTest green; generated heights now tint presentation draw lists). Consolidation/parity work remains below.
+13. **Consolidate and deepen the ported subsystems:** merge duplicated density/volume support types into shared core modules, wire ported noise/density into the real worldgen path, and add parity probes against the Rust/vanilla oracles. UI, audio, full networking and save parity remain TODO.
 
 ---
 *This is an AI-assisted rewrite plan. Validate each milestone against Horizon's behavior and project constraints before relying on it for releases.*

@@ -15,6 +15,8 @@ struct RunResult {
   std::uint64_t snapshot_tick = 0;
   std::uint64_t state_hash = 0;
   std::size_t chunks = 0;
+  std::int32_t min_height = 0;
+  std::uint32_t mesh_vertices = 0;
   bool monotonic = false;
   bool stopped = false;
 };
@@ -69,6 +71,10 @@ RunResult run(std::size_t workers) {
     result.snapshot_tick = snapshot->tick;
     result.state_hash = snapshot->state_hash;
     result.chunks = snapshot->chunks.size();
+    if (!snapshot->chunks.empty()) {
+      result.min_height = snapshot->chunks.front().min_height;
+      result.mesh_vertices = snapshot->chunks.front().mesh_vertices;
+    }
   }
   return result;
 }
@@ -109,7 +115,12 @@ int main() {
               << parallel.state_hash << "\n";
     return 7;
   }
+  if (single.min_height <= 0 || single.min_height != parallel.min_height ||
+      single.mesh_vertices == 0 || single.mesh_vertices != parallel.mesh_vertices) {
+    std::cerr << "generated chunk summary changed with worker count\n";
+    return 8;
+  }
 
-  std::cout << "ok hash=" << single.state_hash << "\n";
+  std::cout << "ok hash=" << single.state_hash << " height=" << single.min_height << "\n";
   return 0;
 }

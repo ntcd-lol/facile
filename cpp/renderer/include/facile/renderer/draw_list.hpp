@@ -22,6 +22,7 @@ struct ChunkView {
   std::int32_t x = 0;
   std::int32_t z = 0;
   std::uint64_t hash = 0;
+  float average_height = 0.0F;  // 0 keeps the legacy hash-only color
 };
 
 struct Camera {
@@ -39,11 +40,16 @@ struct DrawList {
 
 namespace detail {
 
-[[nodiscard]] inline std::array<float, 3> chunk_color(std::uint64_t hash) {
+[[nodiscard]] inline std::array<float, 3> chunk_color(std::uint64_t hash, float average_height = 0.0F) {
   const auto byte = [hash](int shift) {
     return static_cast<float>((hash >> shift) & 0xFFU) / 255.0F;
   };
-  return {0.18F + byte(8) * 0.45F, 0.20F + byte(16) * 0.45F, 0.28F + byte(24) * 0.45F};
+  const std::array<float, 3> base{0.18F + byte(8) * 0.45F, 0.20F + byte(16) * 0.45F,
+                                  0.28F + byte(24) * 0.45F};
+  if (average_height <= 0.0F) return base;
+  const float t = std::clamp((average_height - 60.0F) / 30.0F, 0.0F, 1.0F) * 0.3F;
+  return {base[0] * (1.0F - t) + 0.12F * t, base[1] * (1.0F - t) + 0.55F * t,
+          base[2] * (1.0F - t) + 0.16F * t};
 }
 
 } // namespace detail
@@ -88,7 +94,8 @@ namespace detail {
   DrawList list;
   list.vertices.reserve(visible.size() * 6U);
   for (const Candidate& candidate : visible) {
-    const auto [r, g, b] = detail::chunk_color(candidate.view->hash);
+    const auto [r, g, b] =
+        detail::chunk_color(candidate.view->hash, candidate.view->average_height);
     const float x = candidate.sx;
     const float y = candidate.sy;
     const float hw = half_tile / safe_aspect;

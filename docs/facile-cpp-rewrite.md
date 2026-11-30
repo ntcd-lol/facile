@@ -73,6 +73,31 @@ The presentation thread converts the latest snapshot into a GPU-independent
 uploads those vertices and presents them through the existing Vulkan pipeline. The renderer has no
 dependency on server/simulation types, so the ownership direction stays one-way.
 
+### 4.3.2 Generated chunks (iteration 34)
+
+`simulate` now submits real work, not placeholder hashes: `world::OverworldGenerator` derives
+deterministic column heights from the ported Xoroshiro positional stream, fills a `Chunk` through
+`ChunkSection`/`PalettedContainer`, and builds a surface mesh. Results are detached
+`GeneratedResult` values; only `post_simulate` inserts them into the authoritative `ChunkMap` and
+copies the summary (min/max/average height, mesh size/hash) into `ChunkArtifact`. Repeated ticks with
+the same generation revision reuse the previous artifact, so workers stay cheap without losing the
+controller's deterministic commit order. `generation_port_test` pins seed reproducibility, chunk
+independence, surface layering and mesh output. This is a bootstrap generator, not vanilla 26.3
+noise/density parity.
+
+### 4.3.3 Parallel port wave
+
+A wave of independent agents ports individual Rust files into header-only C++ modules, each with
+its own standalone test (`cpp/tests/*_port_test.cpp`). Targets are registered centrally in
+`cpp/CMakeLists.txt` so no agent edits shared build files. The ports cover noise/density helpers,
+tick structures, RNG streams, fluid/stack/item rules, protocol codecs/packets and text. Each header
+is intentionally self-contained: a later consolidation pass will merge duplicated support types
+(e.g. several `DensityVolume` subsets) into shared core modules once the whole wave compiles.
+Generated column heights also feed `ChunkView::average_height`; `build_draw_list` uses it to tint
+chunk quads without giving the renderer access to simulation state. The wave adds 36 standalone
+tests; with the existing harnesses the full Debug suite is 70/70 green (`ctest --test-dir
+cpp/build/dev -C Debug --output-on-failure`).
+
 ### 4.4 Memory and safety practices
 
 - Use arenas/pools for per-tick and per-chunk transient allocations; return memory in bulk.

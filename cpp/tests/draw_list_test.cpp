@@ -45,6 +45,18 @@ int main() {
     return 2;
   }
 
+  const auto elevated = chunks;
+  std::vector<ChunkView> with_height{elevated};
+  for (ChunkView& view : with_height) {
+    view.average_height = 75.0F;
+  }
+  const auto green_list = facile::renderer::build_draw_list(with_height, camera, 1.0F);
+  if (green_list.vertex_count() != list.vertex_count() ||
+      !(green_list.vertices.front().color[1] > list.vertices.front().color[1])) {
+    std::cerr << "generated height did not tint the nearest chunk\n";
+    return 7;
+  }
+
   const float first_quad_center_x = (list.vertices[0].position[0] + list.vertices[1].position[0]) * 0.5F;
   const float second_quad_center_x =
       (list.vertices[6].position[0] + list.vertices[7].position[0]) * 0.5F;
