@@ -93,7 +93,7 @@
 1. ~~Commit TODO + architecture plan doc.~~ ✅
 2. ~~Add `cpp/` scaffold (CMake, core lib, app stub, tests, clang-format/tidy).~~ ✅ (clang-tidy config pending)
 3. ~~Implement controller/job-system prototype and thread model proof-of-concept (no gameplay yet).~~ ✅ (bootstrap in `cpp/core`)
-4. Port `horizon-core`-equivalent primitives (math/random/pos/nbt) with unit tests. **(in progress)** — added positions (`BlockPos/SectionPos/ChunkPos`), `LegacyRandom` ported closer to Rust (gaussian/marsaglia cache, fork, consume_count, triangle, positional seed/hash/LegacyPositionalRandom), NBT tag model + bootstrap binary named-tag IO, and `jmath` basics with tests. Full Java-Math/fdlibm parity, Xoroshiro/worldgen random streams, Java UTF-16 NBT strings, compression, and full NBT parity remain TODO.
+4. Port `horizon-core`-equivalent primitives (math/random/pos/nbt) with unit tests. **(in progress)** — added positions, `LegacyRandom` closer to Rust parity, **`XoroshiroRandom` + `XoroshiroPositionalRandom` ported**, **RFC1321 `Md5` + `seed_from_hash` ported**, NBT tag model + bootstrap binary named-tag IO, and `jmath` basics with tests. Full Java-Math/fdlibm parity, `WorldgenRandom`, full random streams, Java UTF-16 NBT strings, compression, and full NBT parity remain TODO.
 5. Define interop boundary for parity data/oracles.
 
 ---

@@ -124,4 +124,16 @@ if(FACILE_BUILD_TESTS)
   )
   target_link_libraries(facile_random_port_tests PRIVATE facile_core)
   add_test(NAME random_port COMMAND facile_random_port_tests)
+
+  add_executable(facile_md5_port_tests
+    tests/md5_port_test.cpp
+  )
+  target_link_libraries(facile_md5_port_tests PRIVATE facile_core)
+  add_test(NAME md5_port COMMAND facile_md5_port_tests)
+
+  add_executable(facile_xoroshiro_port_tests
+    tests/xoroshiro_port_test.cpp
+  )
+  target_link_libraries(facile_xoroshiro_port_tests PRIVATE facile_core)
+  add_test(NAME xoroshiro_port COMMAND facile_xoroshiro_port_tests)
 endif()
