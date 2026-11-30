@@ -18,7 +18,7 @@
 - [x] **Commit this plan** and any initial scaffolding as a critical checkpoint. *(commit `d2263a0e7b`)*
 - [x] Create C++ workspace scaffold:
   - [x] `cpp/CMakeLists.txt` with C++20 baseline, compiler warnings, sanitizers option, and presets (`CMakePresets.json`).
-  - [x] Initial directory layout started: `cpp/core/`, `cpp/app/`, `cpp/tests/`, plus scaffold modules `cpp/world/`, `cpp/protocol/`, and `cpp/server/` (more layers to be added: `client/`, `platform/`, etc.).
+  - [x] Initial directory layout started: `cpp/core/`, `cpp/app/`, `cpp/tests/`, plus scaffold modules `cpp/world/`, `cpp/protocol/`, `cpp/server/`, `cpp/platform/`, and `cpp/client/`.
   - [ ] Third-party strategy: vendored/fetch (fmt, spdlog, glm, EnTT or custom ECS, asio or networking lib, etc.) pinned and audited; document licenses in `THIRD_PARTY_NOTICES.md` updates when added.
   - [x] Minimal "hello world" executable + unit test target to prove toolchain (MSVC/VS2022 build verified locally).
 - [ ] Establish coding standards: `.clang-format`, `.clang-tidy`, naming conventions, error-handling policy (exceptions vs `expected`), and module ownership docs.

@@ -1,4 +1,6 @@
+#include "facile/client/client.hpp"
 #include "facile/core/controller.hpp"
+#include "facile/platform/platform.hpp"
 #include "facile/protocol/protocol.hpp"
 #include "facile/world/world.hpp"
 
@@ -10,13 +12,16 @@
 int main() {
   using namespace std::chrono_literals;
 
-  // World/protocol scaffold sanity.
+  // World/protocol/platform/client scaffold sanity.
   facile::world::World world;
   if (world.status() != "scaffold") return 1;
   if (facile::protocol::kProtocolVersion != 777) return 1;
   if (std::string_view(facile::protocol::state_name(facile::protocol::ConnectionState::Play)) != "play") {
     return 1;
   }
+  if (facile::platform::hardware_concurrency() == 0) return 1;
+  facile::client::Client client;
+  if (client.status() != "scaffold") return 1;
 
   // Phased controller + tracked job barrier prototype.
   facile::core::Controller::Config cfg;

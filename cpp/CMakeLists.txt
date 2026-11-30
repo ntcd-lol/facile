@@ -43,11 +43,13 @@ target_link_libraries(facile_core PUBLIC Threads::Threads)
 add_subdirectory(world)
 add_subdirectory(protocol)
 add_subdirectory(server)
+add_subdirectory(platform)
+add_subdirectory(client)
 
 add_executable(facile_app
   app/src/main.cpp
 )
-target_link_libraries(facile_app PRIVATE facile_core facile_world facile_protocol facile_server)
+target_link_libraries(facile_app PRIVATE facile_core facile_world facile_protocol facile_server facile_platform facile_client)
 
 include(CTest)
 if(FACILE_BUILD_TESTS)
@@ -72,7 +74,7 @@ if(FACILE_BUILD_TESTS)
   add_executable(facile_modules_tests
     tests/modules_test.cpp
   )
-  target_link_libraries(facile_modules_tests PRIVATE facile_core facile_world facile_protocol)
+  target_link_libraries(facile_modules_tests PRIVATE facile_core facile_world facile_protocol facile_platform facile_client)
   add_test(NAME modules COMMAND facile_modules_tests)
 
   add_executable(facile_jmath_tests
@@ -104,4 +106,10 @@ if(FACILE_BUILD_TESTS)
   )
   target_link_libraries(facile_world_chunk_tests PRIVATE facile_world facile_core)
   add_test(NAME world_chunk COMMAND facile_world_chunk_tests)
+
+  add_executable(facile_vec3_tests
+    tests/vec3_test.cpp
+  )
+  target_link_libraries(facile_vec3_tests PRIVATE facile_core)
+  add_test(NAME vec3 COMMAND facile_vec3_tests)
 endif()
