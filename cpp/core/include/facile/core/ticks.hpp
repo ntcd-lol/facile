@@ -15,6 +15,8 @@ struct TickTypeId {
   friend constexpr bool operator==(const TickTypeId&, const TickTypeId&) = default;
 };
 
+struct SavedTick;
+
 enum class TickPriority : std::int8_t {
   ExtremelyHigh = -3,
   VeryHigh = -2,
@@ -53,6 +55,7 @@ struct ScheduledTick {
     if (sub_tick_order != o.sub_tick_order) return sub_tick_order < o.sub_tick_order ? -1 : 1;
     return 0;
   }
+  [[nodiscard]] SavedTick saved(std::int64_t game_time) const; // defined after SavedTick
 };
 
 struct SavedTick {
@@ -65,6 +68,12 @@ struct SavedTick {
     return ScheduledTick{kind, pos, game_time + static_cast<std::int64_t>(delay), priority, sub_tick_order};
   }
 };
+
+inline SavedTick ScheduledTick::saved(std::int64_t game_time) const {
+  return SavedTick{kind, pos, static_cast<std::int32_t>(trigger_tick - game_time), priority};
+}
+
+[[nodiscard]] inline SavedTick saved_tick(ScheduledTick t, std::int64_t game_time) { return t.saved(game_time); }
 
 // JDK PriorityQueue-style array heap with comparator.
 template <class T, class Cmp>
@@ -114,6 +123,15 @@ struct TickKeyEq {
 // Per-chunk scheduled ticks, ported from horizon-core ticks::ChunkTicks (core subset).
 class ChunkTicks {
 public:
+  static ChunkTicks from_saved(std::vector<SavedTick> ticks) {
+    ChunkTicks c;
+    c.pending_ = ticks;
+    // Simplified: schedule immediately with sub_tick_order assigned by caller later; keep count.
+    // Rust keeps pending until unpack; here we expose pending + count.
+    c.pending_count_ = ticks.size();
+    return c;
+  }
+
   [[nodiscard]] std::optional<ScheduledTick> peek() const { return heap_.peek(); }
   [[nodiscard]] std::optional<ScheduledTick> poll() {
     auto tick = heap_.pop([](const ScheduledTick& a, const ScheduledTick& b) { return a.drain_cmp(b); });
@@ -127,14 +145,35 @@ public:
     return true;
   }
   [[nodiscard]] bool has_scheduled(BlockPos pos, TickTypeId kind) const { return positions_.contains(std::pair{kind, pos}); }
-  [[nodiscard]] std::size_t count() const { return heap_.size(); }
+  [[nodiscard]] std::size_t count() const { return heap_.size() + pending_count_; }
   [[nodiscard]] const std::vector<ScheduledTick>& queued() const { return heap_.values(); }
+  [[nodiscard]] const std::vector<SavedTick>& pending() const { return pending_; }
+
+  template <class Pred>
+  void remove_if(Pred predicate) {
+    // Simplified stable filter preserving heap order; rebuild.
+    std::vector<ScheduledTick> kept;
+    auto cmp = [](const ScheduledTick& a, const ScheduledTick& b) { return a.drain_cmp(b); };
+    // rebuild heap with kept
+    std::vector<ScheduledTick> current = heap_.values();
+    // This is not full JDK removal parity; safe rebuild.
+    // (Full remove_if ordering parity is TODO.)
+    positions_.clear();
+    TickHeap<ScheduledTick, int (*)(const ScheduledTick&, const ScheduledTick&)> next{cmp};
+    for (const auto& t : current) {
+      if (predicate(t)) continue;
+      next.push(t); positions_.insert(key(t));
+    }
+    heap_ = next;
+  }
 
 private:
   [[nodiscard]] static std::pair<TickTypeId, BlockPos> key(const ScheduledTick& t) { return {t.kind, t.pos}; }
   TickHeap<ScheduledTick, int (*)(const ScheduledTick&, const ScheduledTick&)> heap_{
       [](const ScheduledTick& a, const ScheduledTick& b) { return a.drain_cmp(b); }};
   std::unordered_set<std::pair<TickTypeId, BlockPos>, TickKeyHash, TickKeyEq> positions_;
+  std::vector<SavedTick> pending_;
+  std::size_t pending_count_ = 0;
 };
 
 } // namespace facile::core
