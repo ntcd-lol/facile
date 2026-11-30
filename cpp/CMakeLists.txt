@@ -107,6 +107,12 @@ if(FACILE_BUILD_TESTS)
   target_link_libraries(facile_world_chunk_tests PRIVATE facile_world facile_core)
   add_test(NAME world_chunk COMMAND facile_world_chunk_tests)
 
+  add_executable(facile_chunk_status_port_tests
+    tests/chunk_status_port_test.cpp
+  )
+  target_link_libraries(facile_chunk_status_port_tests PRIVATE facile_world facile_core)
+  add_test(NAME chunk_status_port COMMAND facile_chunk_status_port_tests)
+
   add_executable(facile_vec3_tests
     tests/vec3_test.cpp
   )
