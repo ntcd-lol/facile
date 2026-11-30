@@ -57,6 +57,12 @@ public:
   [[nodiscard]] std::size_t palette_len() const { return palette_.size(); }
   [[nodiscard]] const std::vector<Tag>& palette() const { return palette_; }
 
+  // All values in index order.
+  void unpack(std::vector<Tag>& out) const {
+    out.clear(); out.reserve(entries_);
+    for (std::size_t i = 0; i < entries_; ++i) out.push_back(get(i));
+  }
+
   [[nodiscard]] const Tag& get(std::size_t index) const {
     if (index >= entries_) throw std::out_of_range("section index out of bounds");
     const std::uint32_t pi = storage_ ? storage_->get(index) : 0;
