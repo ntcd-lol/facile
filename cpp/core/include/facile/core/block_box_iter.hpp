@@ -135,6 +135,14 @@ private:
   std::size_t count_ = 0;
 };
 
+// Raycast result, ported from horizon-core BlockHit.
+struct BlockHit {
+  Vec3 location{};
+  Direction direction = Direction::North;
+  BlockPos block{};
+  bool inside = false;
+};
+
 [[nodiscard]] inline BlockPos block_pos_containing(const Vec3& p) {
   return BlockPos{static_cast<std::int32_t>(std::floor(p.x)), static_cast<std::int32_t>(std::floor(p.y)), static_cast<std::int32_t>(std::floor(p.z))};
 }
