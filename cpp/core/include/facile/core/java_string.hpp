@@ -14,14 +14,37 @@ struct JavaString {
   JavaString() = default;
   explicit JavaString(std::vector<std::uint16_t> u) : units(std::move(u)) {}
 
-  // Build from UTF-8 (best-effort; prefer explicit units for lossless Java strings).
+  // Build from UTF-8, decoding to UTF-16 code units. Malformed sequences are replaced with U+FFFD.
   [[nodiscard]] static JavaString from_utf8(std::string_view s) {
     JavaString out;
-    for (unsigned char c : s) out.units.push_back(c); // bootstrap ASCII/UTF-8 pass-through; full UTF-8->UTF-16 TODO
+    std::size_t i = 0;
+    auto emit = [&](std::uint32_t cp) {
+      if (cp < 0x10000) out.units.push_back(static_cast<std::uint16_t>(cp));
+      else { cp -= 0x10000; out.units.push_back(static_cast<std::uint16_t>(0xD800 + (cp >> 10))); out.units.push_back(static_cast<std::uint16_t>(0xDC00 + (cp & 0x3FF))); }
+    };
+    while (i < s.size()) {
+      unsigned char c = static_cast<unsigned char>(s[i]);
+      if (c < 0x80) { emit(c); ++i; continue; }
+      std::uint32_t cp; std::size_t need;
+      if ((c & 0xE0) == 0xC0) { cp = c & 0x1F; need = 1; }
+      else if ((c & 0xF0) == 0xE0) { cp = c & 0x0F; need = 2; }
+      else if ((c & 0xF8) == 0xF0) { cp = c & 0x07; need = 3; }
+      else { emit(0xFFFD); ++i; continue; }
+      bool ok = true;
+      for (std::size_t k = 1; k <= need; ++k) {
+        if (i + k >= s.size() || (static_cast<unsigned char>(s[i + k]) & 0xC0) != 0x80) { ok = false; break; }
+        cp = (cp << 6) | (static_cast<unsigned char>(s[i + k]) & 0x3F);
+      }
+      // reject overlong / out-of-range / surrogates
+      if (!ok || (need == 1 && cp < 0x80) || (need == 2 && cp < 0x800) || (need == 3 && cp < 0x10000) || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) {
+        emit(0xFFFD); ++i; continue;
+      }
+      emit(cp); i += need + 1;
+    }
     return out;
   }
 
-  // Java String constructor from UTF-8 replaces malformed input; this bootstrap keeps bytes for ASCII.
+  // Java String constructor from UTF-8 replaces malformed input; same as from_utf8 here.
   [[nodiscard]] static JavaString from_utf8_lossy(std::string_view s) { return from_utf8(s); }
 
   // UTF-16 -> UTF-8 with Java's replacement for unpaired surrogates ( '?' ) for robustness.

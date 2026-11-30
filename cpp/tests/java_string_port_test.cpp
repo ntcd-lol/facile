@@ -15,6 +15,9 @@ int main() {
   auto fixed = bad.to_utf8_lossy();
   if (fixed.find('?') == std::string::npos) { std::cerr << "replacement\n"; return 1; }
   if (fixed.find('a') == std::string::npos) { std::cerr << "preserved\n"; return 1; }
+  // UTF-8 -> UTF-16 decode.
+  auto decoded = JavaString::from_utf8("a\xC3\xA9"); // a + é
+  if (decoded.units.size() != 2 || decoded.units[1] != 0xE9) { std::cerr << "utf8->utf16\n"; return 1; }
   std::cout << "ok\n";
   return 0;
 }
