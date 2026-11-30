@@ -1,8 +1,8 @@
 #pragma once
 
+#include "facile/core/paletted.hpp"
 #include "facile/core/position.hpp"
 
-#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -11,32 +11,31 @@ namespace facile::world {
 using BlockStateId = std::uint32_t;
 inline constexpr BlockStateId kAirBlockState = 0;
 
-// Minimal section scaffold (16x16x16). Future: paletted containers, biome palette, light, etc.
+// Section scaffold (16x16x16) backed by Horizon-ported PalettedContainer block-state storage.
 class ChunkSection {
 public:
   static constexpr int kSize = 16;
   static constexpr int kVolume = kSize * kSize * kSize;
+  static constexpr std::uint8_t kGlobalBits = 15; // global palette width for block-state registry sizes
 
-  [[nodiscard]] BlockStateId get(int x, int y, int z) const {
-    return blocks_[index(x, y, z)];
-  }
+  ChunkSection()
+      : blocks_(facile::core::PalettedStrategy::blocks(kGlobalBits), kAirBlockState) {}
 
-  void set(int x, int y, int z, BlockStateId state) {
-    blocks_[index(x, y, z)] = state;
-    if (state != kAirBlockState) ++non_air_;
-    else if (non_air_ > 0) --non_air_; // caller should use set_checked for exact accounting
-  }
+  [[nodiscard]] BlockStateId get(int x, int y, int z) const { return blocks_.get(index(x, y, z)); }
+
+  void set(int x, int y, int z, BlockStateId state) { set_checked(x, y, z, state); }
 
   void set_checked(int x, int y, int z, BlockStateId state) {
-    auto& slot = blocks_[index(x, y, z)];
-    if (slot == state) return;
-    if (slot == kAirBlockState && state != kAirBlockState) ++non_air_;
-    if (slot != kAirBlockState && state == kAirBlockState) --non_air_;
-    slot = state;
+    const std::size_t idx = index(x, y, z);
+    const BlockStateId old = blocks_.set(idx, state);
+    if (old == state) return;
+    if (old == kAirBlockState && state != kAirBlockState) ++non_air_;
+    if (old != kAirBlockState && state == kAirBlockState) --non_air_;
   }
 
   [[nodiscard]] bool is_empty() const { return non_air_ == 0; }
   [[nodiscard]] std::uint16_t non_air_count() const { return non_air_; }
+  [[nodiscard]] const facile::core::PalettedContainer& blocks() const { return blocks_; }
 
 private:
   [[nodiscard]] static constexpr std::size_t index(int x, int y, int z) {
@@ -44,7 +43,7 @@ private:
     return static_cast<std::size_t>((y * kSize + z) * kSize + x);
   }
 
-  std::array<BlockStateId, kVolume> blocks_{};
+  facile::core::PalettedContainer blocks_;
   std::uint16_t non_air_ = 0;
 };
 
