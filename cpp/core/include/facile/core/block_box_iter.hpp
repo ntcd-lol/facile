@@ -147,4 +147,12 @@ struct BlockHit {
   return BlockPos{static_cast<std::int32_t>(std::floor(p.x)), static_cast<std::int32_t>(std::floor(p.y)), static_cast<std::int32_t>(std::floor(p.z))};
 }
 
+[[nodiscard]] inline BlockBoxIter between_closed_box(const AABB& box) {
+  return BlockBoxIter::between_closed(block_pos_containing(box.min_position()), block_pos_containing(box.max_position()));
+}
+
+[[nodiscard]] inline BlockBoxIter between_box_corners_in_direction(const AABB& box, const Vec3& direction) {
+  return BlockBoxIter::between_corners_in_direction(block_pos_containing(box.min_position()), block_pos_containing(box.max_position()), direction);
+}
+
 } // namespace facile::core

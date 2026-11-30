@@ -26,6 +26,7 @@ public:
   void write_u32(std::uint32_t v) { add(v); }
   void write_u64(std::uint64_t v) { add(v); }
   void write_i32(std::int32_t v) { add(static_cast<std::uint64_t>(static_cast<std::uint32_t>(v))); }
+  void write_i64(std::int64_t v) { add(static_cast<std::uint64_t>(v)); }
 
   [[nodiscard]] std::uint64_t finish() const { return (hash_ << 26) | (hash_ >> (64 - 26)); } // rotate_left(26)
 
@@ -45,6 +46,7 @@ struct FxBuild {
   static void hash_into(FxHasher& h, std::uint32_t v) { h.write_u32(v); }
   static void hash_into(FxHasher& h, std::int32_t v) { h.write_i32(v); }
   static void hash_into(FxHasher& h, std::uint64_t v) { h.write_u64(v); }
+  static void hash_into(FxHasher& h, std::int64_t v) { h.write_i64(v); }
 };
 
 template <class K, class V> using FxHashMap = std::unordered_map<K, V, FxBuild>;

@@ -56,7 +56,7 @@
 
 ## 3. Subsystem rewrite roadmap (high level)
 
-- [ ] **Core primitives:** math (Java-compat where parity requires: `jmath` equivalents), positions, random, NBT/SNBT, registry IDs, text/components.
+- [ ] **Core primitives:** math (Java-compat where parity requires: `jmath` equivalents), positions, random, NBT/SNBT, registry IDs, text/components. **(geometry)** — ported `traverse_blocks`, `TraversalResult`, quantized trig sine table, `Vec3`/`AABB` helpers, and `sweep_intersected_blocks` with `Aabb::clip` and ordered block-box iteration.
 - [ ] **World/storage:** region/anvil format, chunk/paletted storage, block states, block entities, datafix hooks (as needed), save/load. **(bootstrap started)** — added `ChunkSection`/`Chunk` (section storage backed by ported `PalettedContainer`), thread-safe `ChunkMap` (shared_mutex), `Level` scaffold, and **`PackedStorage` ported from horizon-core** (padded 64-bit words, checked reads/writes, fill/unpack, `ceil_log2`/`storage_len`) and core **`PalettedContainer`** ported (Single/List/Global palettes, vanilla bit-width thresholds, resize/onResize re-add, get/set/unpack); controller-driven parallel chunk access test passing. Full packed/parity `PalettedContainer` extras still TODO.
 - [ ] **Worldgen:** noise, density, biomes, features, structures/carvers — port with oracle comparisons against vanilla/Horizon outputs.
 - [ ] **Protocol/network:** codec/framing/encryption, packet definitions for 26.3 (777), client/server handshake/play flows.
@@ -96,6 +96,7 @@
 4. Port `horizon-core`-equivalent primitives (math/random/pos/nbt) with unit tests. **(in progress)** — added positions, `LegacyRandom` closer to Rust parity, **`XoroshiroRandom` + `XoroshiroPositionalRandom` ported**, **RFC1321 `Md5` + `seed_from_hash` ported**, NBT tag model + bootstrap binary named-tag IO, and `jmath` basics with tests. Full Java-Math/fdlibm parity, `WorldgenPositional`, full random streams, Java UTF-16 NBT strings, compression, and full NBT parity remain TODO. **`WorldgenRandom` ported** (wrapped/plain, seed helpers, worldgen bit sampling, `slime_chunk_random`).
 5. Define interop boundary for parity data/oracles.
 6. ~~Create a runnable Vulkan + SDL3 renderer with a real pipeline and smoke test.~~ ✅ (`facile_renderer_demo`, embedded SPIR-V triangle, `renderer_pipeline` test)
+7. ~~Port `horizon-core` geometry sweep/traversal primitives with tests.~~ ✅ (`sweep.hpp`, `traversal.hpp`, `sweep_port`, `traversal_port`)
 
 ---
 *This is an AI-assisted rewrite plan. Validate each milestone against Horizon's behavior and project constraints before relying on it for releases.*

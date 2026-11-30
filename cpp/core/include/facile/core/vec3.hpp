@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <cstdint>
 
 namespace facile::core {
@@ -19,6 +20,8 @@ namespace facile::core {
   if (a == b) return std::signbit(a) ? b : a; // +0.0 max
   return a > b ? a : b;
 }
+
+inline constexpr double kCollisionEpsilon = 1.0e-7;
 
 struct Vec3 {
   double x = 0.0;
@@ -75,6 +78,9 @@ struct Vec3 {
   static constexpr Vec3 zero() { return {0,0,0}; }
   // Vanilla lerp(amount,a,b) free form.
   [[nodiscard]] static Vec3 lerp(double amount, const Vec3& a, const Vec3& b) { return {a.x + amount*(b.x-a.x), a.y + amount*(b.y-a.y), a.z + amount*(b.z-a.z)}; }
+  [[nodiscard]] static constexpr Vec3 from_block(std::int32_t bx, std::int32_t by, std::int32_t bz) {
+    return {static_cast<double>(bx), static_cast<double>(by), static_cast<double>(bz)};
+  }
 };
 
 struct AABB {
@@ -108,6 +114,36 @@ struct AABB {
     return min_x < max.x && max_x > min.x && min_y < max.y && max_y > min.y && min_z < max.z && max_z > min.z;
   }
   [[nodiscard]] bool contains(const Vec3& p) const { return p.x >= min_x && p.x < max_x && p.y >= min_y && p.y < max_y && p.z >= min_z && p.z < max_z; }
+
+  // Vanilla Aabb.clip: first box face hit by start -> end, with collision epsilon.
+  [[nodiscard]] std::optional<Vec3> clip(const Vec3& start, const Vec3& end) const {
+    const Vec3 delta = end - start;
+    const double origins[3] = {start.x, start.y, start.z};
+    const double steps[3] = {delta.x, delta.y, delta.z};
+    const double lower[3] = {min_x, min_y, min_z};
+    const double upper[3] = {max_x, max_y, max_z};
+    double best = 1.0;
+    bool hit = false;
+    for (int i = 0; i < 3; ++i) {
+      const int j = (i + 1) % 3;
+      const int k = (i + 2) % 3;
+      double plane = 0.0;
+      if (steps[i] > kCollisionEpsilon) plane = lower[i];
+      else if (steps[i] < -kCollisionEpsilon) plane = upper[i];
+      else continue;
+      const double t = (plane - origins[i]) / steps[i];
+      const double u = origins[j] + t * steps[j];
+      const double v = origins[k] + t * steps[k];
+      if (0.0 < t && t < best && lower[j] - kCollisionEpsilon < u && u < upper[j] + kCollisionEpsilon &&
+          lower[k] - kCollisionEpsilon < v && v < upper[k] + kCollisionEpsilon) {
+        best = t;
+        hit = true;
+      }
+    }
+    if (!hit) return std::nullopt;
+    return start + delta * best;
+  }
+
   [[nodiscard]] bool has_nan() const { return std::isnan(min_x) || std::isnan(min_y) || std::isnan(min_z) || std::isnan(max_x) || std::isnan(max_y) || std::isnan(max_z); }
   // expand_towards/contract
   [[nodiscard]] AABB expand_towards(const Vec3& amount) const {
