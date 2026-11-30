@@ -310,7 +310,11 @@ int main(int argc, char** argv) {
   bool captured = window != nullptr;
   bool wants_capture = captured; // Horizon regrabs on refocus after auto-release
   bool paused = false;
+  bool options_open = false;
   int pause_hovered = -1;
+  int options_hovered = -1;
+  float fov_degrees = 70.0F;
+  float mouse_sensitivity = 0.0025F;
   if (window != nullptr)
     SDL_SetWindowRelativeMouseMode(window, captured);
   float yaw = 0.0F;
@@ -338,11 +342,16 @@ int main(int argc, char** argv) {
         captured = false;
         wants_capture = false;
         paused = true;
-        server.set_paused(true);
+        options_open = false;
         pause_hovered = -1;
+        server.set_paused(true);
         if (window != nullptr) SDL_SetWindowRelativeMouseMode(window, false);
+      } else if (paused && options_open) {
+        options_open = false;
+        options_hovered = -1;
       } else if (paused) {
         paused = false;
+        options_open = false;
         server.set_paused(false);
         pause_hovered = -1;
         captured = true;
@@ -355,24 +364,48 @@ int main(int argc, char** argv) {
     }
 
     if (paused) {
-      // Pause menu owns mouse input; keep look/command state stable.
+      // Pause/options menu owns mouse input; keep look/command state stable.
       float mx = 0.0F, my = 0.0F;
       SDL_GetMouseState(&mx, &my);
-      pause_hovered = facile::ui::hit_test(
-          facile::ui::build_pause_menu(static_cast<int>(renderer.width()),
-                                       static_cast<int>(renderer.height())),
-          mx, my);
-      if (input.click_to_capture) { // left click while uncaptured
-        if (pause_hovered == 1) {   // Back to Game
-          paused = false;
-          server.set_paused(false);
-          pause_hovered = -1;
-          captured = true;
-          wants_capture = true;
-          if (window != nullptr) SDL_SetWindowRelativeMouseMode(window, true);
-        } else if (pause_hovered == 3) { // Quit Game
-          quit = true;
-          break;
+      if (options_open) {
+        options_hovered = facile::ui::hit_test(
+            facile::ui::build_options_menu(static_cast<int>(renderer.width()),
+                                           static_cast<int>(renderer.height()), fov_degrees,
+                                           mouse_sensitivity),
+            mx, my);
+        if (input.click_to_capture) {
+          if (options_hovered == 10) { // FOV cycle
+            fov_degrees += 10.0F;
+            if (fov_degrees > 110.0F) fov_degrees = 30.0F;
+          } else if (options_hovered == 11) { // sensitivity cycle
+            mouse_sensitivity += 0.0005F;
+            if (mouse_sensitivity > 0.01F) mouse_sensitivity = 0.0005F;
+          } else if (options_hovered == 20) { // Done
+            options_open = false;
+            options_hovered = -1;
+          }
+        }
+        // Esc handled in the main escape handler above.
+      } else {
+        pause_hovered = facile::ui::hit_test(
+            facile::ui::build_pause_menu(static_cast<int>(renderer.width()),
+                                         static_cast<int>(renderer.height())),
+            mx, my);
+        if (input.click_to_capture) {
+          if (pause_hovered == 1) { // Back to Game
+            paused = false;
+            server.set_paused(false);
+            pause_hovered = -1;
+            captured = true;
+            wants_capture = true;
+            if (window != nullptr) SDL_SetWindowRelativeMouseMode(window, true);
+          } else if (pause_hovered == 2) { // Options
+            options_open = true;
+            options_hovered = -1;
+          } else if (pause_hovered == 3) { // Quit Game
+            quit = true;
+            break;
+          }
         }
       }
     } else if (input.click_to_capture && !captured) {
@@ -385,9 +418,8 @@ int main(int argc, char** argv) {
       break;
 
     if (captured && !paused) {
-      constexpr float kSensitivity = 0.0025F;
-      yaw += input.mouse_dx * kSensitivity;
-      pitch -= input.mouse_dy * kSensitivity;
+      yaw += input.mouse_dx * mouse_sensitivity;
+      pitch -= input.mouse_dy * mouse_sensitivity;
       constexpr float kPitchLimit = 1.55334306F; // ~89 deg
       if (pitch > kPitchLimit) pitch = kPitchLimit;
       if (pitch < -kPitchLimit) pitch = -kPitchLimit;
@@ -426,7 +458,7 @@ int main(int argc, char** argv) {
       camera.pitch = snapshot->player.pitch;
       camera.zoom = 64.0F;
       camera.view_distance = 192.0F;
-      camera.fov_y_degrees = 70.0F;
+      camera.fov_y_degrees = fov_degrees;
 
       const float aspect = renderer.height() > 0 ? static_cast<float>(renderer.width()) /
                                                        static_cast<float>(renderer.height())
@@ -455,9 +487,15 @@ int main(int argc, char** argv) {
             0.0F, 0.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 0.9F});
       }
       if (paused) {
-        const auto pause = facile::ui::build_pause_menu(
-            static_cast<int>(renderer.width()), static_cast<int>(renderer.height()), pause_hovered);
-        ui.quads.insert(ui.quads.end(), pause.quads.begin(), pause.quads.end());
+        const auto menu = options_open
+                              ? facile::ui::build_options_menu(
+                                    static_cast<int>(renderer.width()),
+                                    static_cast<int>(renderer.height()), fov_degrees,
+                                    mouse_sensitivity, options_hovered)
+                              : facile::ui::build_pause_menu(
+                                    static_cast<int>(renderer.width()),
+                                    static_cast<int>(renderer.height()), pause_hovered);
+        ui.quads.insert(ui.quads.end(), menu.quads.begin(), menu.quads.end());
       }
       if (!renderer.render_world_ui(
               facile::renderer::build_terrain_draw_list(views, camera, aspect),
