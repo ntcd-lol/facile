@@ -136,4 +136,10 @@ if(FACILE_BUILD_TESTS)
   )
   target_link_libraries(facile_xoroshiro_port_tests PRIVATE facile_core)
   add_test(NAME xoroshiro_port COMMAND facile_xoroshiro_port_tests)
+
+  add_executable(facile_worldgen_port_tests
+    tests/worldgen_port_test.cpp
+  )
+  target_link_libraries(facile_worldgen_port_tests PRIVATE facile_core)
+  add_test(NAME worldgen_port COMMAND facile_worldgen_port_tests)
 endif()
