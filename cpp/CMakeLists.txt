@@ -73,4 +73,10 @@ if(FACILE_BUILD_TESTS)
   )
   target_link_libraries(facile_modules_tests PRIVATE facile_core facile_world facile_protocol)
   add_test(NAME modules COMMAND facile_modules_tests)
+
+  add_executable(facile_jmath_tests
+    tests/jmath_test.cpp
+  )
+  target_link_libraries(facile_jmath_tests PRIVATE facile_core)
+  add_test(NAME jmath COMMAND facile_jmath_tests)
 endif()
