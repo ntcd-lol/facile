@@ -78,6 +78,7 @@ public:
   bool recreate_swapchain();
 
   [[nodiscard]] bool initialized() const { return initialized_; }
+  [[nodiscard]] SDL_Window* window() const { return window_; }
   [[nodiscard]] const Config& config() const { return config_; }
   [[nodiscard]] std::uint32_t width() const { return width_; }
   [[nodiscard]] std::uint32_t height() const { return height_; }

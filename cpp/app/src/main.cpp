@@ -177,18 +177,36 @@ bool load_menu_textures(facile::renderer::Renderer& renderer, const std::filesys
   return list;
 }
 
-bool pump_world_events(bool& out_resized, bool& out_quit) {
+struct WorldInput {
+  bool resized = false;
+  bool quit = false;
+  bool escape_pressed = false;
+  bool click_to_capture = false;
+  float mouse_dx = 0.0F;
+  float mouse_dy = 0.0F;
+};
+
+WorldInput pump_world_events(bool captured) {
+  WorldInput out;
   SDL_Event event;
   while (SDL_PollEvent(&event)) {
-    if (event.type == SDL_EVENT_QUIT)
-      out_quit = true;
-    else if (event.type == SDL_EVENT_WINDOW_RESIZED ||
-             event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)
-      out_resized = true;
-    else if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE)
-      out_quit = true;
+    if (event.type == SDL_EVENT_QUIT) {
+      out.quit = true;
+    } else if (event.type == SDL_EVENT_WINDOW_RESIZED ||
+               event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) {
+      out.resized = true;
+    } else if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE &&
+               !event.key.repeat) {
+      out.escape_pressed = true;
+    } else if (event.type == SDL_EVENT_MOUSE_MOTION && captured) {
+      out.mouse_dx += static_cast<float>(event.motion.xrel);
+      out.mouse_dy += static_cast<float>(event.motion.yrel);
+    } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !captured &&
+               event.button.button == SDL_BUTTON_LEFT) {
+      out.click_to_capture = true;
+    }
   }
-  return true;
+  return out;
 }
 
 } // namespace
@@ -282,12 +300,60 @@ int main(int argc, char** argv) {
   facile::server::IntegratedServer server(config);
   server.start();
 
+  SDL_Window* window = renderer.window();
+  bool captured = window != nullptr;
+  if (window != nullptr)
+    SDL_SetWindowRelativeMouseMode(window, captured);
+  float yaw = 0.0F;
+  float pitch = 0.0F;
+  std::uint64_t command_seq = 0;
   bool quit = false;
+
   while (server.running() && !quit) {
-    bool resized = false;
-    pump_world_events(resized, quit);
-    if (resized && !renderer.recreate_swapchain())
+    const WorldInput input = pump_world_events(captured);
+    if (input.quit) {
+      quit = true;
       break;
+    }
+    if (input.escape_pressed) {
+      if (captured) {
+        captured = false;
+        if (window != nullptr) SDL_SetWindowRelativeMouseMode(window, false);
+      } else {
+        quit = true;
+        break;
+      }
+    }
+    if (input.click_to_capture && !captured) {
+      captured = true;
+      if (window != nullptr) SDL_SetWindowRelativeMouseMode(window, true);
+    }
+    if (input.resized && !renderer.recreate_swapchain())
+      break;
+
+    if (captured) {
+      constexpr float kSensitivity = 0.0025F;
+      yaw += input.mouse_dx * kSensitivity;
+      pitch -= input.mouse_dy * kSensitivity;
+      constexpr float kPitchLimit = 1.55334306F; // ~89 deg
+      if (pitch > kPitchLimit) pitch = kPitchLimit;
+      if (pitch < -kPitchLimit) pitch = -kPitchLimit;
+    }
+
+    int key_count = 0;
+    const bool* keys = SDL_GetKeyboardState(&key_count);
+    facile::server::SimCommand command;
+    command.sequence = ++command_seq;
+    command.input.yaw = yaw;
+    command.input.pitch = pitch;
+    if (captured && keys != nullptr) {
+      if (SDL_SCANCODE_W < key_count && keys[SDL_SCANCODE_W]) command.input.forward += 1.0;
+      if (SDL_SCANCODE_S < key_count && keys[SDL_SCANCODE_S]) command.input.forward -= 1.0;
+      if (SDL_SCANCODE_D < key_count && keys[SDL_SCANCODE_D]) command.input.strafe += 1.0;
+      if (SDL_SCANCODE_A < key_count && keys[SDL_SCANCODE_A]) command.input.strafe -= 1.0;
+      if (SDL_SCANCODE_SPACE < key_count && keys[SDL_SCANCODE_SPACE]) command.input.jump = true;
+    }
+    (void)server.commands().try_push(command);
 
     const auto snapshot = server.latest_snapshot();
     if (snapshot) {
@@ -318,8 +384,10 @@ int main(int argc, char** argv) {
                              " " + std::to_string(static_cast<int>(snapshot->player.position.y)) +
                              " " + std::to_string(static_cast<int>(snapshot->player.position.z)) +
                              "  chunks " + std::to_string(snapshot->chunks.size());
+      const char* capture_text = captured ? "Mouse captured (Esc to release)" : "Click to capture mouse";
       facile::ui::detail::add_text(hud.quads, l1, 8.0F, 8.0F, true);
       facile::ui::detail::add_text(hud.quads, l2, 8.0F, 22.0F, true);
+      facile::ui::detail::add_text(hud.quads, capture_text, 8.0F, 36.0F, true);
       if (!renderer.render_world_ui(
               facile::renderer::build_terrain_draw_list(views, camera, aspect),
               build_ui_draw_list(hud))) {
@@ -329,6 +397,8 @@ int main(int argc, char** argv) {
       break;
     }
   }
+  if (window != nullptr)
+    SDL_SetWindowRelativeMouseMode(window, false);
   renderer.shutdown();
   server.stop();
 

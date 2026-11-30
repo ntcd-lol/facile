@@ -18,6 +18,8 @@ struct InputState {
   double forward = 0.0;
   double strafe = 0.0;
   bool jump = false;
+  float yaw = 0.0F;
+  float pitch = 0.0F;
 };
 
 struct SimCommand {
@@ -29,6 +31,7 @@ struct PlayerPose {
   facile::core::Vec3 position{0.0, 64.0, 0.0};
   facile::core::Vec3 velocity{};
   float yaw = 0.0F;
+  float pitch = 0.0F;
   bool on_ground = true;
 };
 
@@ -109,6 +112,7 @@ inline constexpr std::uint64_t kFnvPrime = 1099511628211ULL;
   hash = detail::mix64(hash, detail::hash_double(pose.velocity.y));
   hash = detail::mix64(hash, detail::hash_double(pose.velocity.z));
   hash = detail::mix64(hash, std::bit_cast<std::uint32_t>(pose.yaw));
+  hash = detail::mix64(hash, std::bit_cast<std::uint32_t>(pose.pitch));
   hash = detail::mix64(hash, pose.on_ground ? 1ULL : 0ULL);
   return hash;
 }
@@ -121,6 +125,8 @@ public:
   explicit LocalPlayer(facile::core::Vec3 spawn = {0.0, 64.0, 0.0}) { pose_.position = spawn; }
 
   void apply(const InputState& input, double dt) {
+    pose_.yaw = input.yaw;
+    pose_.pitch = input.pitch;
     double wx = input.strafe;
     double wz = input.forward;
     const double length = std::sqrt(wx * wx + wz * wz);
@@ -129,8 +135,8 @@ public:
       wz /= length;
     }
 
-    const double c = std::cos(pose_.yaw);
-    const double s = std::sin(pose_.yaw);
+    const double c = std::cos(static_cast<double>(pose_.yaw));
+    const double s = std::sin(static_cast<double>(pose_.yaw));
     const double dx = wx * c - wz * s;
     const double dz = wx * s + wz * c;
 
