@@ -144,6 +144,12 @@ if(FACILE_BUILD_TESTS)
   target_link_libraries(facile_renderer_scaffold_tests PRIVATE facile_renderer facile_core)
   add_test(NAME renderer_scaffold COMMAND facile_renderer_scaffold_tests)
 
+  add_executable(facile_renderer_pipeline_tests
+    tests/renderer_pipeline_test.cpp
+  )
+  target_link_libraries(facile_renderer_pipeline_tests PRIVATE facile_renderer facile_core)
+  add_test(NAME renderer_pipeline COMMAND facile_renderer_pipeline_tests)
+
   add_executable(facile_vec3_tests
     tests/vec3_test.cpp
   )

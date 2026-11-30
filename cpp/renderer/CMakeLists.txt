@@ -21,3 +21,8 @@ target_link_libraries(facile_renderer
     Vulkan::Vulkan
     SDL3::SDL3
 )
+
+add_executable(facile_renderer_demo
+  examples/renderer_demo.cpp
+)
+target_link_libraries(facile_renderer_demo PRIVATE facile_renderer)

@@ -61,7 +61,7 @@
 - [ ] **Worldgen:** noise, density, biomes, features, structures/carvers — port with oracle comparisons against vanilla/Horizon outputs.
 - [ ] **Protocol/network:** codec/framing/encryption, packet definitions for 26.3 (777), client/server handshake/play flows.
 - [ ] **Simulation:** entities, physics/collisions, items/inventory/containers, crafting, commands, redstone/block ticks, mobs/AI, combat, dimensions/portals.
-- [ ] **Rendering/client:** resource loading, models/atlas, chunk mesher, lighting, GPU backend abstraction, UI/HUD/screens, input/controllers, audio.
+- [ ] **Rendering/client:** resource loading, models/atlas, chunk mesher, lighting, GPU backend abstraction, UI/HUD/screens, input/controllers, audio. **(bootstrap)** — Vulkan 1.2 + SDL3 renderer with swapchain, render pass, real graphics pipeline, embedded test-triangle shaders, vertex buffer, resize/recreate and a runnable `facile_renderer_demo`; resource/model loading, chunk meshing, lighting and UI remain TODO.
 - [ ] **Platform/launcher integration:** options, paths, telemetry hooks (opt-in), mod/content interfaces (future), packaging.
 - [ ] **Parity & testing:** adapter layer to reuse/compare with Horizon's Java oracles and Rust probes where possible; new C++ probes/harnesses mirroring `tools/test_*_parity.py` patterns.
 
@@ -95,6 +95,7 @@
 3. ~~Implement controller/job-system prototype and thread model proof-of-concept (no gameplay yet).~~ ✅ (bootstrap in `cpp/core`)
 4. Port `horizon-core`-equivalent primitives (math/random/pos/nbt) with unit tests. **(in progress)** — added positions, `LegacyRandom` closer to Rust parity, **`XoroshiroRandom` + `XoroshiroPositionalRandom` ported**, **RFC1321 `Md5` + `seed_from_hash` ported**, NBT tag model + bootstrap binary named-tag IO, and `jmath` basics with tests. Full Java-Math/fdlibm parity, `WorldgenPositional`, full random streams, Java UTF-16 NBT strings, compression, and full NBT parity remain TODO. **`WorldgenRandom` ported** (wrapped/plain, seed helpers, worldgen bit sampling, `slime_chunk_random`).
 5. Define interop boundary for parity data/oracles.
+6. ~~Create a runnable Vulkan + SDL3 renderer with a real pipeline and smoke test.~~ ✅ (`facile_renderer_demo`, embedded SPIR-V triangle, `renderer_pipeline` test)
 
 ---
 *This is an AI-assisted rewrite plan. Validate each milestone against Horizon's behavior and project constraints before relying on it for releases.*
