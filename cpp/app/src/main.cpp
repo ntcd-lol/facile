@@ -7,10 +7,12 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <span>
 #include <string>
@@ -71,6 +73,40 @@ struct Arguments {
     }
   }
   return args;
+}
+
+struct FacileOptions {
+  float fov_degrees = 70.0F;
+  float mouse_sensitivity = 0.0025F;
+};
+
+[[nodiscard]] std::filesystem::path options_path() { return "facile_options.txt"; }
+
+FacileOptions load_options() {
+  FacileOptions out;
+  std::ifstream in(options_path());
+  if (!in) return out;
+  std::string line;
+  while (std::getline(in, line)) {
+    const auto eq = line.find('=');
+    if (eq == std::string::npos) continue;
+    const std::string key = line.substr(0, eq);
+    const std::string value = line.substr(eq + 1);
+    try {
+      if (key == "fov_degrees") out.fov_degrees = std::clamp(std::stof(value), 30.0F, 110.0F);
+      else if (key == "mouse_sensitivity")
+        out.mouse_sensitivity = std::clamp(std::stof(value), 0.0005F, 0.01F);
+    } catch (...) {
+    }
+  }
+  return out;
+}
+
+void save_options(const FacileOptions& options) {
+  std::ofstream out(options_path(), std::ios::trunc);
+  if (!out) return;
+  out << "fov_degrees=" << options.fov_degrees << "\n";
+  out << "mouse_sensitivity=" << options.mouse_sensitivity << "\n";
 }
 
 constexpr std::uint32_t kTextureCount = 8;
@@ -313,8 +349,9 @@ int main(int argc, char** argv) {
   bool options_open = false;
   int pause_hovered = -1;
   int options_hovered = -1;
-  float fov_degrees = 70.0F;
-  float mouse_sensitivity = 0.0025F;
+  FacileOptions options = load_options();
+  float fov_degrees = options.fov_degrees;
+  float mouse_sensitivity = options.mouse_sensitivity;
   if (window != nullptr)
     SDL_SetWindowRelativeMouseMode(window, captured);
   float yaw = 0.0F;
@@ -383,6 +420,7 @@ int main(int argc, char** argv) {
           } else if (options_hovered == 20) { // Done
             options_open = false;
             options_hovered = -1;
+            save_options(FacileOptions{fov_degrees, mouse_sensitivity});
           }
         }
         // Esc handled in the main escape handler above.
@@ -510,6 +548,7 @@ int main(int argc, char** argv) {
   }
   if (window != nullptr)
     SDL_SetWindowRelativeMouseMode(window, false);
+  save_options(FacileOptions{fov_degrees, mouse_sensitivity});
   renderer.shutdown();
   server.stop();
 
