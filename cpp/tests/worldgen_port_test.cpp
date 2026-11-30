@@ -24,6 +24,16 @@ int main() {
   g.set_large_feature_with_salt(5, 1, 2, 3); h.set_large_feature_with_salt(5, 1, 2, 3);
   if (g.next_int() != h.next_int()) { std::cerr << "salt\n"; return 1; }
 
+  // WorldgenPositional fork + plain sources.
+  {
+    WorldgenRandom<LegacyRandom> wp(LegacyRandom(0));
+    auto pos = wp.fork_positional();
+    auto r1 = pos.at(BlockPos{0,0,0});
+    auto r2 = pos.at(BlockPos{0,0,0});
+    if (r1.next_int() != r2.next_int()) { std::cerr << "worldgen positional\n"; return 1; }
+    if (r1.wrapped()) { std::cerr << "should be plain\n"; return 1; }
+  }
+
   // slime chunk random deterministic.
   auto s1 = slime_chunk_random(0, 0, 1234, 98758734);
   auto s2 = slime_chunk_random(0, 0, 1234, 98758734);

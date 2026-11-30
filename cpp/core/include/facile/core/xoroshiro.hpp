@@ -96,6 +96,7 @@ private:
 
 class XoroshiroPositionalRandom {
 public:
+  using Source = XoroshiroRandom;
   constexpr XoroshiroPositionalRandom(std::uint64_t lo, std::uint64_t hi) : lo_(lo), hi_(hi) {}
 
   [[nodiscard]] XoroshiroRandom at(const BlockPos& position) const {

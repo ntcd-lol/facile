@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <optional>
 #include <stdexcept>
+#include <string_view>
+#include <type_traits>
 #include <utility>
 
 #include "facile/core/random.hpp"
@@ -26,6 +28,8 @@ namespace facile::core {
 [[nodiscard]] inline int worldgen_bits(XoroshiroRandom& source, int count) {
   return static_cast<int>(static_cast<std::uint64_t>(source.next_long()) >> (64 - count));
 }
+
+template <class P> class WorldgenPositional;
 
 // Legacy bit-sampling adapter for vanilla world-generation random stream.
 template <class Source>
@@ -127,11 +131,31 @@ public:
 
   [[nodiscard]] WorldgenRandom fork() { return WorldgenRandom::plain(source_.fork()); }
 
+  // Rust WorldgenRandom::fork_positional -> WorldgenPositional<Source::Positional>.
+  [[nodiscard]] auto fork_positional() -> WorldgenPositional<decltype(std::declval<Source&>().fork_positional())> {
+    return WorldgenPositional<decltype(std::declval<Source&>().fork_positional())>(source_.fork_positional());
+  }
+
 private:
   Source source_;
   int count_ = 0;
   bool wrapped_ = true;
   std::optional<double> gaussian_;
+};
+
+// WorldgenPositional: positional factory producing plain WorldgenRandom sources.
+template <class P>
+class WorldgenPositional {
+public:
+  using Source = typename P::Source;
+  explicit WorldgenPositional(P p) : p_(std::move(p)) {}
+
+  [[nodiscard]] WorldgenRandom<Source> at(const BlockPos& position) const { return WorldgenRandom<Source>::plain(p_.at(position)); }
+  [[nodiscard]] WorldgenRandom<Source> from_seed(std::int64_t seed) const { return WorldgenRandom<Source>::plain(p_.from_seed(seed)); }
+  [[nodiscard]] WorldgenRandom<Source> from_hash_of(std::string_view name) const { return WorldgenRandom<Source>::plain(p_.from_hash_of(name)); }
+
+private:
+  P p_;
 };
 
 // Ported slime chunk random.

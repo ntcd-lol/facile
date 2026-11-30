@@ -141,6 +141,7 @@ inline constexpr std::int64_t position_seed(const BlockPos& position) {
 
 class LegacyPositionalRandom {
 public:
+  using Source = LegacyRandom;
   explicit constexpr LegacyPositionalRandom(std::int64_t seed)
       : seed_(seed), base_((static_cast<std::uint64_t>(seed) ^ LegacyRandom::kMultiplier) & LegacyRandom::kMask) {}
 
