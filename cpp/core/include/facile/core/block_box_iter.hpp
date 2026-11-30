@@ -12,6 +12,45 @@ namespace facile::core {
 enum class Axis : std::size_t { X = 0, Y = 1, Z = 2 };
 inline constexpr std::array<Axis, 3> kAxisAll = {Axis::X, Axis::Y, Axis::Z};
 
+enum class Direction : std::uint8_t { Down = 0, Up = 1, North = 2, South = 3, West = 4, East = 5 };
+inline constexpr std::array<Direction, 6> kDirectionAll = {Direction::Down, Direction::Up, Direction::North, Direction::South, Direction::West, Direction::East};
+
+[[nodiscard]] constexpr Direction direction_opposite(Direction d) {
+  switch (d) {
+  case Direction::Down: return Direction::Up;
+  case Direction::Up: return Direction::Down;
+  case Direction::North: return Direction::South;
+  case Direction::South: return Direction::North;
+  case Direction::West: return Direction::East;
+  case Direction::East: return Direction::West;
+  }
+  return Direction::North;
+}
+
+[[nodiscard]] constexpr std::array<std::int32_t, 3> direction_normal(Direction d) {
+  switch (d) {
+  case Direction::Down: return {0, -1, 0};
+  case Direction::Up: return {0, 1, 0};
+  case Direction::North: return {0, 0, -1};
+  case Direction::South: return {0, 0, 1};
+  case Direction::West: return {-1, 0, 0};
+  case Direction::East: return {1, 0, 0};
+  }
+  return {0, 0, 0};
+}
+
+[[nodiscard]] inline Direction direction_approximate_nearest(const Vec3& vector) {
+  const float x = static_cast<float>(vector.x), y = static_cast<float>(vector.y), z = static_cast<float>(vector.z);
+  float best = 0x1p-149f; // f32::from_bits(1)
+  Direction result = Direction::North;
+  for (Direction d : kDirectionAll) {
+    auto n = direction_normal(d);
+    const float dot = x * n[0] + y * n[1] + z * n[2];
+    if (dot > best) { best = dot; result = d; }
+  }
+  return result;
+}
+
 // Java movement order: X vs Z absolute comparison, innermost order reversed by caller.
 [[nodiscard]] inline std::array<Axis, 3> axis_step_order(const Vec3& movement) {
   if (std::abs(movement.x) < std::abs(movement.z)) return {Axis::Y, Axis::Z, Axis::X};
