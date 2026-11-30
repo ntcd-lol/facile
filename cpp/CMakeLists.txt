@@ -186,6 +186,12 @@ if(FACILE_BUILD_TESTS)
   target_link_libraries(facile_sweep_port_tests PRIVATE facile_core)
   add_test(NAME sweep_port COMMAND facile_sweep_port_tests)
 
+  add_executable(facile_shape_port_tests
+    tests/shape_port_test.cpp
+  )
+  target_link_libraries(facile_shape_port_tests PRIVATE facile_core)
+  add_test(NAME shape_port COMMAND facile_shape_port_tests)
+
   add_executable(facile_block_box_iter_port_tests
     tests/block_box_iter_port_test.cpp
   )
