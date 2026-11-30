@@ -36,6 +36,11 @@ void Controller::start_phased(TickPhases phases) {
 
 void Controller::stop() {
   stop_requested_.store(true, std::memory_order_release);
+  {
+    std::lock_guard<std::mutex> lock(pause_mu_);
+    paused_.store(false, std::memory_order_release);
+  }
+  pause_cv_.notify_all();
   if (controller_thread_.joinable()) {
     controller_thread_.join();
   }
@@ -43,10 +48,27 @@ void Controller::stop() {
   pool_.stop();
 }
 
+void Controller::set_paused(bool paused) {
+  {
+    std::lock_guard<std::mutex> lock(pause_mu_);
+    paused_.store(paused, std::memory_order_release);
+  }
+  pause_cv_.notify_all();
+}
+
 void Controller::loop(TickFn tick_fn) {
   using clock = std::chrono::steady_clock;
   auto next = clock::now();
   while (!stop_requested_.load(std::memory_order_acquire)) {
+    if (paused_.load(std::memory_order_acquire)) {
+      std::unique_lock<std::mutex> lock(pause_mu_);
+      pause_cv_.wait_for(lock, std::chrono::milliseconds(10), [this]() {
+        return stop_requested_.load(std::memory_order_acquire) ||
+               !paused_.load(std::memory_order_acquire);
+      });
+      next = clock::now();
+      continue;
+    }
     if (config_.max_ticks > 0 && tick_.load(std::memory_order_relaxed) >= config_.max_ticks) {
       break;
     }

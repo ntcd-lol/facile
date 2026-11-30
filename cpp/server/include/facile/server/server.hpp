@@ -37,8 +37,10 @@ public:
 
   void start();
   void stop();
+  void set_paused(bool paused) { controller_.set_paused(paused); }
 
   [[nodiscard]] bool running() const { return controller_.running(); }
+  [[nodiscard]] bool paused() const { return controller_.paused(); }
   [[nodiscard]] std::uint64_t ticks() const { return controller_.current_tick(); }
   [[nodiscard]] facile::core::Controller::Stats stats() const { return controller_.stats(); }
 

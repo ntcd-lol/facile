@@ -55,6 +55,11 @@ public:
   // Request stop and join controller/worker threads.
   void stop();
 
+  // Pause/resume tick execution. While paused the controller thread stays alive
+  // but does not advance ticks (single-player pause parity).
+  void set_paused(bool paused);
+  [[nodiscard]] bool paused() const { return paused_.load(std::memory_order_acquire); }
+
   // Submit background work to worker pool (safe to call from tick or external threads).
   template <class F>
   auto submit_job(F&& fn) {
@@ -91,6 +96,9 @@ private:
   std::thread controller_thread_;
   std::atomic<bool> running_{false};
   std::atomic<bool> stop_requested_{false};
+  std::atomic<bool> paused_{false};
+  std::mutex pause_mu_;
+  std::condition_variable pause_cv_;
   std::atomic<std::uint64_t> tick_{0};
   std::atomic<std::uint64_t> stats_jobs_{0};
   std::atomic<std::uint64_t> stats_jobs_rejected_{0};

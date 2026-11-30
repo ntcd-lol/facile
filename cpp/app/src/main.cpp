@@ -338,10 +338,12 @@ int main(int argc, char** argv) {
         captured = false;
         wants_capture = false;
         paused = true;
+        server.set_paused(true);
         pause_hovered = -1;
         if (window != nullptr) SDL_SetWindowRelativeMouseMode(window, false);
       } else if (paused) {
         paused = false;
+        server.set_paused(false);
         pause_hovered = -1;
         captured = true;
         wants_capture = true;
@@ -363,6 +365,7 @@ int main(int argc, char** argv) {
       if (input.click_to_capture) { // left click while uncaptured
         if (pause_hovered == 1) {   // Back to Game
           paused = false;
+          server.set_paused(false);
           pause_hovered = -1;
           captured = true;
           wants_capture = true;
