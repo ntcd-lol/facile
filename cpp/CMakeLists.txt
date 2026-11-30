@@ -245,4 +245,10 @@ if(FACILE_BUILD_TESTS)
   )
   target_link_libraries(facile_single_player_loop_tests PRIVATE facile_server)
   add_test(NAME single_player_loop COMMAND facile_single_player_loop_tests)
+
+  add_executable(facile_draw_list_tests
+    tests/draw_list_test.cpp
+  )
+  target_link_libraries(facile_draw_list_tests PRIVATE facile_renderer)
+  add_test(NAME draw_list COMMAND facile_draw_list_tests)
 endif()

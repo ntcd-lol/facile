@@ -68,6 +68,10 @@ and advances the local player/level clock, and `extract` publishes an immutable
 `WorldSnapshot` through a generation-indexed `core::SnapshotBuffer`. Workers never touch
 authoritative state. `facile_app --offscreen` drives the loop headlessly, and
 `single_player_loop_test` verifies that worker count 1 and 4 produce the same final state hash.
+The presentation thread converts the latest snapshot into a GPU-independent
+`renderer::DrawList` (culled/sorted chunk quads with hash-derived colors); `Renderer::render_draw_list`
+uploads those vertices and presents them through the existing Vulkan pipeline. The renderer has no
+dependency on server/simulation types, so the ownership direction stays one-way.
 
 ### 4.4 Memory and safety practices
 

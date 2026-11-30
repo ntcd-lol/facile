@@ -55,10 +55,10 @@ constexpr const char* kSwapchainExtension = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
   return VK_PRESENT_MODE_FIFO_KHR;
 }
 
-struct Vertex {
-  float position[2];
-  float color[3];
-};
+using Vertex = DrawVertex;
+
+constexpr std::uint32_t kMaxVertices = 8192;
+constexpr VkDeviceSize kVertexBufferSize = static_cast<VkDeviceSize>(kMaxVertices) * sizeof(Vertex);
 
 constexpr Vertex kTriangleVertices[] = {
     {{0.0f, -0.6f}, {1.0f, 0.25f, 0.18f}},
@@ -421,7 +421,7 @@ void Renderer::destroy_graphics_pipeline() {
 bool Renderer::create_vertex_buffer() {
   vertex_count_ = static_cast<std::uint32_t>(std::size(kTriangleVertices));
   VkBufferCreateInfo buffer{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-  buffer.size = sizeof(kTriangleVertices);
+  buffer.size = kVertexBufferSize;
   buffer.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
   buffer.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
   if (!check(vkCreateBuffer(device_, &buffer, nullptr, &vertex_buffer_))) return false;
@@ -439,7 +439,7 @@ bool Renderer::create_vertex_buffer() {
   if (!check(vkBindBufferMemory(device_, vertex_buffer_, vertex_memory_, 0))) return false;
 
   void* mapped = nullptr;
-  if (!check(vkMapMemory(device_, vertex_memory_, 0, sizeof(kTriangleVertices), 0, &mapped))) return false;
+  if (!check(vkMapMemory(device_, vertex_memory_, 0, kVertexBufferSize, 0, &mapped))) return false;
   std::memcpy(mapped, kTriangleVertices, sizeof(kTriangleVertices));
   vkUnmapMemory(device_, vertex_memory_);
   return true;
@@ -564,6 +564,29 @@ bool Renderer::render_clear(float r, float g, float b, float a, bool draw_test_g
 }
 
 bool Renderer::render_triangle() { return render_clear(0.02f, 0.03f, 0.05f, 1.0f, true); }
+
+bool Renderer::upload_vertices(const std::vector<DrawVertex>& vertices) {
+  if (!initialized_ || vertices.size() > kMaxVertices) return false;
+  if (vertices.empty()) {
+    vertex_count_ = 0;
+    return true;
+  }
+
+  // The scaffold uses one shared dynamic buffer; idle the device before mapping
+  // so an in-flight frame cannot read vertices while they are rewritten.
+  vkDeviceWaitIdle(device_);
+  void* mapped = nullptr;
+  if (!check(vkMapMemory(device_, vertex_memory_, 0, kVertexBufferSize, 0, &mapped))) return false;
+  std::memcpy(mapped, vertices.data(), vertices.size() * sizeof(Vertex));
+  vkUnmapMemory(device_, vertex_memory_);
+  vertex_count_ = static_cast<std::uint32_t>(vertices.size());
+  return true;
+}
+
+bool Renderer::render_draw_list(const DrawList& list) {
+  if (!upload_vertices(list.vertices)) return false;
+  return render_clear(0.02f, 0.03f, 0.05f, 1.0f, false);
+}
 
 void Renderer::shutdown() {
   if (device_) vkDeviceWaitIdle(device_);

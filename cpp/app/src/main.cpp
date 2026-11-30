@@ -1,4 +1,5 @@
 #include "facile/core/version.hpp"
+#include "facile/renderer/draw_list.hpp"
 #include "facile/renderer/renderer.hpp"
 #include "facile/server/server.hpp"
 
@@ -84,8 +85,23 @@ int main(int argc, char** argv) {
 
       const auto snapshot = server.latest_snapshot();
       if (snapshot) {
-        const float pulse = static_cast<float>(snapshot->state_hash & 0xFFU) / 255.0F;
-        if (!renderer.render_clear(pulse * 0.20F, 0.10F, 0.25F, 1.0F, false)) break;
+        std::vector<facile::renderer::ChunkView> views;
+        views.reserve(snapshot->chunks.size());
+        for (const auto& chunk : snapshot->chunks) {
+          views.push_back(facile::renderer::ChunkView{chunk.x, chunk.z, chunk.hash});
+        }
+
+        facile::renderer::Camera camera;
+        camera.x = static_cast<float>(snapshot->player.position.x);
+        camera.z = static_cast<float>(snapshot->player.position.z);
+        camera.yaw = snapshot->player.yaw;
+        camera.zoom = 64.0F;
+        camera.view_distance = 192.0F;
+
+        const float aspect = args.height > 0
+                                 ? static_cast<float>(args.width) / static_cast<float>(args.height)
+                                 : 1.0F;
+        if (!renderer.render_draw_list(facile::renderer::build_draw_list(views, camera, aspect))) break;
       } else if (!renderer.render_clear(0.05F, 0.06F, 0.10F, 1.0F, false)) {
         break;
       }

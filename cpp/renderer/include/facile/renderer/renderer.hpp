@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "facile/renderer/draw_list.hpp"
+
 #include <vulkan/vulkan.h>
 
 struct SDL_Window;
@@ -44,6 +46,10 @@ public:
 
   // Clear + present the embedded triangle pipeline. Intended for smoke tests and demos.
   bool render_triangle();
+
+  // Upload a presentation-built draw list and present it with the same pipeline.
+  bool upload_vertices(const std::vector<DrawVertex>& vertices);
+  bool render_draw_list(const DrawList& list);
 
   // Recreate swapchain after resize.
   bool recreate_swapchain();

@@ -1,0 +1,69 @@
+#include "facile/renderer/draw_list.hpp"
+
+#include <cmath>
+#include <cstdint>
+#include <iostream>
+#include <vector>
+
+namespace {
+
+bool near(float a, float b) { return std::abs(a - b) < 1.0e-5F; }
+
+} // namespace
+
+int main() {
+  using facile::renderer::ChunkView;
+
+  constexpr std::uint64_t kNearHash = 0x0102030405060708ULL;
+  constexpr std::uint64_t kOtherHash = 0xAABBCCDDEEFF0011ULL;
+
+  const std::vector<ChunkView> chunks{
+      ChunkView{8, 0, 0xDEADBEEFULL}, // outside the view distance
+      ChunkView{1, 0, kOtherHash},
+      ChunkView{0, 0, kNearHash},
+  };
+
+  facile::renderer::Camera camera;
+  camera.zoom = 32.0F;
+  camera.view_distance = 128.0F;
+
+  const auto list = facile::renderer::build_draw_list(chunks, camera, 1.0F);
+  if (list.vertex_count() != 12) {
+    std::cerr << "expected two visible chunk quads, got " << list.vertex_count() << " vertices\n";
+    return 1;
+  }
+
+  const auto& first = list.vertices.front();
+  const float expected_r = 0.18F + (static_cast<float>((kNearHash >> 8) & 0xFFU) / 255.0F) * 0.45F;
+  const float expected_g = 0.20F + (static_cast<float>((kNearHash >> 16) & 0xFFU) / 255.0F) * 0.45F;
+  const float expected_b = 0.28F + (static_cast<float>((kNearHash >> 24) & 0xFFU) / 255.0F) * 0.45F;
+  if (!near(first.color[0], expected_r) || !near(first.color[1], expected_g) ||
+      !near(first.color[2], expected_b)) {
+    std::cerr << "nearest chunk color mismatch: got " << first.color[0] << "," << first.color[1] << ","
+              << first.color[2] << " expected " << expected_r << "," << expected_g << ","
+              << expected_b << "\n";
+    return 2;
+  }
+
+  const float first_quad_center_x = (list.vertices[0].position[0] + list.vertices[1].position[0]) * 0.5F;
+  const float second_quad_center_x =
+      (list.vertices[6].position[0] + list.vertices[7].position[0]) * 0.5F;
+  if (!(first_quad_center_x < second_quad_center_x)) {
+    std::cerr << "draw list is not ordered by distance\n";
+    return 3;
+  }
+
+  const auto repeated = facile::renderer::build_draw_list(chunks, camera, 1.0F);
+  if (repeated.vertex_count() != list.vertex_count()) return 4;
+  for (std::size_t i = 0; i < list.vertices.size(); ++i) {
+    for (int j = 0; j < 2; ++j) {
+      if (!near(list.vertices[i].position[j], repeated.vertices[i].position[j])) return 5;
+    }
+    for (int j = 0; j < 3; ++j) {
+      if (!near(list.vertices[i].color[j], repeated.vertices[i].color[j])) return 6;
+    }
+  }
+
+  std::cout << "ok vertices=" << list.vertex_count() << "\n";
+  return 0;
+}
