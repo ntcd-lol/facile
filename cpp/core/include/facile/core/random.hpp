@@ -103,8 +103,18 @@ public:
     return next_int_bound(max - min + 1) + min;
   }
 
+  // Rust RandomSource::next_int_between (origin inclusive, bound exclusive).
+  std::int32_t next_int_between(std::int32_t origin, std::int32_t bound) {
+    if (origin >= bound) throw std::invalid_argument("bound must be positive");
+    return next_int_bound(bound - origin) + origin;
+  }
+
   double triangle(double mean, double deviation) {
     return mean + deviation * (next_double() - next_double());
+  }
+
+  float triangle_float(float mean, float deviation) {
+    return mean + deviation * (next_float() - next_float());
   }
 
 private:

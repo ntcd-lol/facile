@@ -48,6 +48,15 @@ int main() {
     if (v1 != forked2.next_int()) { std::cerr << "fork\n"; return 1; }
   }
 
+  // next_int_between + triangle_float.
+  {
+    LegacyRandom rng(0);
+    for (int i=0;i<20;++i){ int v=rng.next_int_between(5,10); if(v<5||v>=10){ std::cerr << "next_int_between\n"; return 1; } }
+    LegacyRandom a(1), b(1);
+    float tf = a.triangle_float(1.0f, 2.0f); (void)tf;
+    (void)b;
+  }
+
   // Positional seed and LegacyPositionalRandom parity basics (ported from Rust).
   {
     auto s = 123456789LL;
