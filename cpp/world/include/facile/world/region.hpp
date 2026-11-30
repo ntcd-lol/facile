@@ -5,6 +5,7 @@
 #include <string>
 
 #include "facile/core/position.hpp"
+#include "facile/world/compression.hpp"
 
 namespace facile::world {
 
