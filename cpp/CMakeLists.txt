@@ -120,6 +120,12 @@ if(FACILE_BUILD_TESTS)
   target_link_libraries(facile_java_string_port_tests PRIVATE facile_core)
   add_test(NAME java_string_port COMMAND facile_java_string_port_tests)
 
+  add_executable(facile_block_state_port_tests
+    tests/block_state_port_test.cpp
+  )
+  target_link_libraries(facile_block_state_port_tests PRIVATE facile_world facile_core)
+  add_test(NAME block_state_port COMMAND facile_block_state_port_tests)
+
   add_executable(facile_saved_paletted_port_tests
     tests/saved_paletted_port_test.cpp
   )
