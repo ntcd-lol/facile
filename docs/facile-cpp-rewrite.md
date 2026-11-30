@@ -82,8 +82,10 @@ deterministic column heights from the ported Xoroshiro positional stream, fills 
 copies the summary (min/max/average height, mesh size/hash) into `ChunkArtifact`. Repeated ticks with
 the same generation revision reuse the previous artifact, so workers stay cheap without losing the
 controller's deterministic commit order. `generation_port_test` pins seed reproducibility, chunk
-independence, surface layering and mesh output. This is a bootstrap generator, not vanilla 26.3
-noise/density parity.
+independence, surface layering and mesh output. `TerrainColumnDensity` now shapes those columns
+with the compiled blended-noise sampler described in 4.3.5; the Y-slice surface search runs on
+workers, so the controller still owns the only authoritative chunk map. The full vanilla density
+graph, aquifers and features are still not ported.
 
 ### 4.3.3 Parallel port wave
 
@@ -122,6 +124,25 @@ by `--play`; Quit and Escape exit. Visual verification then caught a second rend
 `render_draw_list` uploaded snapshot vertices but presented with the draw flag disabled, so the
 world was a flat clear colour. It now submits the graphics pipeline with the uploaded draw list,
 and the generated 3x3 chunk tiles are visible in the window. The full Debug suite is 71/71 green.
+
+### 4.3.5 Real blended noise and surface search (iteration 72)
+
+`cpp/core/include/facile/core/terrain_density.hpp` ports the complete Rust
+`density/terrain_noise.rs` and `density/surface.rs` pair into the nested
+`facile::core::terrain` namespace. Keeping the port separate avoids merging the incompatible
+per-agent `DensityVolume`/`Result` subsets prematurely: it reuses the already-ported
+`noise_perlin.hpp` through a small `Noise` adapter, then rebuilds the octave stack, blended FBM,
+unary/lerp samplers and descending cell-boundary surface search with the Rust operation order.
+
+`BlendedNoise` is seeded from `XoroshiroRandom(seed).fork_positional().from_hash_of(
+"minecraft:terrain")` and compiled with the parameters in the 26.3 worldgen fixture
+(`xz_scale=0.25`, `y_scale=0.125`, `xz_factor=40`, `y_factor=120`, `smear=8`). The generator turns
+the oscillating density into solid-below/air-above columns and feeds the Y-slice surface search on
+workers; only the controller commits the resulting chunks. `terrain_density_port_test` compares
+layer frequencies, amplitudes, point samples and volume samples against
+`horizon-density-parity` output bit-for-bit, and pins the Rust surface-search visit order. The
+full Debug suite is 72/72 green, and both offscreen smoke runs still complete
+(`ticks=60 jobs=540 snapshots=60` for four workers).
 
 ### 4.4 Memory and safety practices
 

@@ -2,6 +2,7 @@
 
 #include "facile/core/jmath.hpp"
 #include "facile/core/position.hpp"
+#include "facile/core/terrain_density.hpp"
 #include "facile/core/worldgen.hpp"
 #include "facile/core/xoroshiro.hpp"
 #include "facile/world/chunk.hpp"
@@ -10,6 +11,8 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <memory>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -43,9 +46,39 @@ struct ChunkSummary {
   std::uint64_t hash = 0;
 };
 
-// Deterministic bootstrap overworld generator. Lattice heights come from the
-// ported vanilla Xoroshiro positional stream; bilinear interpolation gives
-// smooth, chunk-independent terrain without any hidden per-thread state.
+namespace detail {
+
+// The compiled blended-noise density oscillates around zero. A descending Y
+// term turns it into a solid-below/air-above column for the surface search;
+// the scale keeps the surface near vanilla's sea level without pretending to
+// be the full vanilla density graph.
+class TerrainColumnDensity final : public facile::core::terrain::Sampler {
+public:
+  using Value = facile::core::terrain::Sampler::Value;
+
+  explicit TerrainColumnDensity(facile::core::terrain::SamplerPtr base) : base_(std::move(base)) {}
+
+  [[nodiscard]] Value sample_value(facile::core::terrain::SamplerContext& context,
+                                   facile::core::terrain::Volume::Coordinates p) const override {
+    const Value base = base_->sample_value(context, p);
+    if (std::holds_alternative<facile::core::terrain::SampleError>(base)) {
+      return std::get<facile::core::terrain::SampleError>(base);
+    }
+    const float noise = std::get<float>(base) * 4096.0F;
+    const float depth = (64.0F - static_cast<float>(p[1])) * 0.125F;
+    return noise + depth;
+  }
+
+private:
+  facile::core::terrain::SamplerPtr base_;
+};
+
+} // namespace detail
+
+// Deterministic overworld generator driven by the ported vanilla blended
+// noise and surface-search density samplers. All workers hold value copies of
+// its immutable shared samplers, so generation is chunk-independent without
+// any hidden per-thread state.
 class OverworldGenerator {
 public:
   static constexpr int kLatticeSpacing = 8;
@@ -53,7 +86,24 @@ public:
   static constexpr int kMaxHeight = 84;
 
   explicit OverworldGenerator(std::int64_t seed)
-      : positional_(facile::core::XoroshiroRandom(seed).fork_positional()) {}
+      : positional_(facile::core::XoroshiroRandom(seed).fork_positional()) {
+    // matches tools/fixtures/datapacks/horizon_worldgen_test/.../base_3d_noise.json
+    facile::core::XoroshiroRandom stream =
+        facile::core::XoroshiroRandom(seed).fork_positional().from_hash_of("minecraft:terrain");
+    const facile::core::terrain::BlendedNoise blended{0.25, 0.125, 40.0, 120.0, 8.0};
+    const auto compiled = blended.compile(stream);
+    if (!std::holds_alternative<facile::core::terrain::SamplerPtr>(compiled)) {
+      throw std::runtime_error("failed to compile Facile blended terrain noise");
+    }
+    const auto density = std::make_shared<detail::TerrainColumnDensity>(
+        std::get<facile::core::terrain::SamplerPtr>(compiled));
+    const auto upper = std::make_shared<facile::core::terrain::ConstantSampler>(128.0F);
+    const auto search = facile::core::terrain::compile_surface_search(density, upper, -64, 8);
+    if (!std::holds_alternative<facile::core::terrain::SamplerPtr>(search)) {
+      throw std::runtime_error("failed to compile Facile surface search");
+    }
+    surface_ = std::get<facile::core::terrain::SamplerPtr>(search);
+  }
 
   [[nodiscard]] std::int32_t lattice_height(std::int32_t x, std::int32_t z) const {
     auto random = positional_.at(facile::core::BlockPos{x, 0, z});
@@ -80,7 +130,12 @@ public:
   }
 
   [[nodiscard]] std::int32_t column_height(std::int32_t x, std::int32_t z) const {
-    return static_cast<std::int32_t>(std::floor(height_at(static_cast<double>(x), static_cast<double>(z))));
+    facile::core::terrain::SamplerContext context;
+    const auto value = surface_->sample_value(context, {x, 0, z});
+    if (std::holds_alternative<facile::core::terrain::SampleError>(value))
+      return -64;
+    const float height = std::get<float>(value);
+    return static_cast<std::int32_t>(std::floor(static_cast<double>(height)));
   }
 
   [[nodiscard]] Chunk generate_chunk(facile::core::ChunkPos pos) const {
@@ -91,9 +146,9 @@ public:
         const std::int32_t wz = pos.z * 16 + z;
         const std::int32_t height = column_height(wx, wz);
         for (std::int32_t y = -64; y <= height; ++y) {
-          const BlockStateId state = y == height ? kGrassState
-                                    : y >= height - 3 ? kDirtState
-                                                      : kStoneState;
+          const BlockStateId state = y == height       ? kGrassState
+                                     : y >= height - 3 ? kDirtState
+                                                       : kStoneState;
           chunk.set_block(facile::core::BlockPos{wx, y, wz}, state);
         }
       }
@@ -140,11 +195,15 @@ public:
         append_quad(mesh, {x0, y, z0}, {x1, y, z0}, {x1, y, z1}, {x0, y, z1}, color);
 
         const std::array<std::pair<std::int32_t, std::int32_t>, 4> neighbours{{
-            {wx - 1, wz}, {wx + 1, wz}, {wx, wz - 1}, {wx, wz + 1},
+            {wx - 1, wz},
+            {wx + 1, wz},
+            {wx, wz - 1},
+            {wx, wz + 1},
         }};
         for (const auto& [nx, nz] : neighbours) {
           const std::int32_t neighbour_height = column_height(nx, nz);
-          if (neighbour_height >= height) continue;
+          if (neighbour_height >= height)
+            continue;
           const float bottom = static_cast<float>(neighbour_height + 1);
           if (nx < wx) {
             append_quad(mesh, {x0, bottom, z0}, {x0, y, z0}, {x0, y, z1}, {x0, bottom, z1},
@@ -167,9 +226,12 @@ public:
 
   [[nodiscard]] static std::array<float, 3> block_color(BlockStateId state) {
     switch (state) {
-    case kGrassState: return {0.24F, 0.58F, 0.22F};
-    case kDirtState: return {0.45F, 0.30F, 0.18F};
-    default: return {0.42F, 0.44F, 0.48F};
+    case kGrassState:
+      return {0.24F, 0.58F, 0.22F};
+    case kDirtState:
+      return {0.45F, 0.30F, 0.18F};
+    default:
+      return {0.42F, 0.44F, 0.48F};
     }
   }
 
@@ -186,6 +248,7 @@ private:
   }
 
   facile::core::XoroshiroPositionalRandom positional_;
+  facile::core::terrain::SamplerPtr surface_;
 };
 
 } // namespace facile::world

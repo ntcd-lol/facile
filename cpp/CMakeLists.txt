@@ -408,6 +408,10 @@ if(FACILE_BUILD_TESTS)
   target_link_libraries(facile_noise_perlin_port_tests PRIVATE facile_core)
   add_test(NAME noise_perlin_port COMMAND facile_noise_perlin_port_tests)
 
+  add_executable(facile_terrain_density_port_tests tests/terrain_density_port_test.cpp)
+  target_link_libraries(facile_terrain_density_port_tests PRIVATE facile_core)
+  add_test(NAME terrain_density_port COMMAND facile_terrain_density_port_tests)
+
   add_executable(facile_menu_scene_tests tests/menu_scene_test.cpp)
   target_link_libraries(facile_menu_scene_tests PRIVATE facile_ui)
   add_test(NAME menu_scene COMMAND facile_menu_scene_tests)
