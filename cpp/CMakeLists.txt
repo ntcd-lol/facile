@@ -40,6 +40,11 @@ target_include_directories(facile_core
 find_package(Threads REQUIRED)
 target_link_libraries(facile_core PUBLIC Threads::Threads)
 
+add_library(facile_ui
+  ui/src/image.cpp
+)
+target_include_directories(facile_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/ui/include)
+
 add_subdirectory(world)
 add_subdirectory(protocol)
 add_subdirectory(server)
@@ -50,7 +55,7 @@ add_subdirectory(client)
 add_executable(facile_app
   app/src/main.cpp
 )
-target_link_libraries(facile_app PRIVATE facile_core facile_world facile_protocol facile_server facile_platform facile_client facile_renderer)
+target_link_libraries(facile_app PRIVATE facile_core facile_world facile_protocol facile_server facile_platform facile_client facile_renderer facile_ui)
 
 include(CTest)
 if(FACILE_BUILD_TESTS)
@@ -402,4 +407,8 @@ if(FACILE_BUILD_TESTS)
   add_executable(facile_noise_perlin_port_tests tests/noise_perlin_port_test.cpp)
   target_link_libraries(facile_noise_perlin_port_tests PRIVATE facile_core)
   add_test(NAME noise_perlin_port COMMAND facile_noise_perlin_port_tests)
+
+  add_executable(facile_menu_scene_tests tests/menu_scene_test.cpp)
+  target_link_libraries(facile_menu_scene_tests PRIVATE facile_ui)
+  add_test(NAME menu_scene COMMAND facile_menu_scene_tests)
 endif()

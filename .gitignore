@@ -37,6 +37,7 @@
 /exporters/
 
 # C++ rewrite (Facile)
+/build/
 /cpp/build/
 /cpp/cmake-build-*/
 /cpp/**/CMakeCache.txt

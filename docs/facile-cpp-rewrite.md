@@ -98,6 +98,28 @@ chunk quads without giving the renderer access to simulation state. The wave add
 tests; with the existing harnesses the full Debug suite is 70/70 green (`ctest --test-dir
 cpp/build/dev -C Debug --output-on-failure`).
 
+### 4.3.4 Main menu (iteration 71)
+
+`facile_app` now opens on a real main-menu loop instead of going straight to the server thread.
+`tools/extract_facile_menu_assets.py` copies the vanilla 26.3 PNGs out of the player's own jar into
+the gitignored `.local/facile/26.3/menu` directory; they are local verification inputs only and are
+never committed. `facile::ui::load_png` decodes them with a vendored `stb_image.h`, and
+`facile::ui::build_main_menu` builds a pure scene of textured quads and buttons with vanilla
+button geometry, logo/edition crops, an ASCII glyph atlas and hover highlighting. Hit testing lives
+in the same pure module, so `menu_scene_test` pins layout, labels, glyph UVs and hit boxes without
+touching Vulkan.
+
+The renderer gained a second graphics pipeline for pre-multiplied alpha UI drawing: `UiVertex`
+(position, UV, RGBA), per-texture descriptor sets, nearest sampler, static upload of extracted
+PNGs into device-local images, and a dynamic UI vertex buffer. Batches are grouped by texture slot.
+Two bugs found during visual verification are worth recording: Vulkan framebuffer coordinates use
+downward-positive Y, so the scene-to-NDC conversion must not invert `y`; and
+`VkBufferImageCopy::imageSubresource.layerCount` must be `1`, not `0`, or the upload silently
+produces black samples. Version 26.3 ships 1x1 panorama placeholders in the jar, so the menu draws
+a vanilla-coloured sky gradient with the white texture until real panorama art is available.
+Clicking Singleplayer leaves the menu and starts the same controller-driven server/world loop used
+by `--play`; Quit and Escape exit. The full Debug suite is 71/71 green.
+
 ### 4.4 Memory and safety practices
 
 - Use arenas/pools for per-tick and per-chunk transient allocations; return memory in bulk.

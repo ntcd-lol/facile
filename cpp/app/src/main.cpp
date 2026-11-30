@@ -2,13 +2,20 @@
 #include "facile/renderer/draw_list.hpp"
 #include "facile/renderer/renderer.hpp"
 #include "facile/server/server.hpp"
+#include "facile/ui/image.hpp"
+#include "facile/ui/menu.hpp"
 
+#include <SDL3/SDL.h>
+
+#include <array>
 #include <chrono>
 #include <cstdint>
+#include <filesystem>
 #include <iostream>
 #include <string>
 #include <string_view>
 #include <thread>
+#include <vector>
 
 namespace {
 
@@ -20,6 +27,8 @@ struct Arguments {
   int width = 1280;
   int height = 720;
   bool offscreen = false;
+  bool play = false;
+  std::filesystem::path assets = ".local/facile/26.3/menu";
 };
 
 [[nodiscard]] std::int64_t parse_i64(std::string_view text, std::int64_t fallback) {
@@ -43,13 +52,119 @@ struct Arguments {
     else if (key == "--view-distance") args.view_distance = static_cast<std::int32_t>(parse_i64(next(), 2));
     else if (key == "--width") args.width = static_cast<int>(parse_i64(next(), 1280));
     else if (key == "--height") args.height = static_cast<int>(parse_i64(next(), 720));
+    else if (key == "--assets") args.assets = std::string(next());
+    else if (key == "--play") args.play = true;
     else if (key == "--offscreen") args.offscreen = true;
     else if (key == "--help") {
       std::cout << "usage: facile_app [--seed N] [--ticks N] [--workers N] [--view-distance N]"
-                   " [--width N] [--height N] [--offscreen]\n";
+                   " [--width N] [--height N] [--assets DIR] [--play] [--offscreen]\n";
     }
   }
   return args;
+}
+
+constexpr std::uint32_t kTextureCount = 8;
+
+[[nodiscard]] std::uint32_t texture_slot(facile::ui::MenuTexture texture) {
+  using facile::ui::MenuTexture;
+  switch (texture) {
+    case MenuTexture::White: return 0;
+    case MenuTexture::Panorama: return 1;
+    case MenuTexture::PanoramaOverlay: return 2;
+    case MenuTexture::Logo: return 3;
+    case MenuTexture::Edition: return 4;
+    case MenuTexture::Button: return 5;
+    case MenuTexture::ButtonHighlighted: return 6;
+    case MenuTexture::FontAscii: return 7;
+  }
+  return 0;
+}
+
+bool load_menu_textures(facile::renderer::Renderer& renderer,
+                        const std::filesystem::path& assets, std::string& error) {
+  const std::uint8_t white[4] = {255, 255, 255, 255};
+  if (!renderer.upload_rgba_texture(0, white, 1, 1)) {
+    error = "failed to upload the white UI texture";
+    return false;
+  }
+
+  struct Spec {
+    std::uint32_t slot;
+    const char* file;
+    bool required;
+  };
+  const std::array<Spec, 7> specs{{
+      {texture_slot(facile::ui::MenuTexture::Panorama), "panorama0.png", true},
+      {texture_slot(facile::ui::MenuTexture::PanoramaOverlay), "panorama_overlay.png", false},
+      {texture_slot(facile::ui::MenuTexture::Logo), "logo.png", true},
+      {texture_slot(facile::ui::MenuTexture::Edition), "edition.png", true},
+      {texture_slot(facile::ui::MenuTexture::Button), "button.png", true},
+      {texture_slot(facile::ui::MenuTexture::ButtonHighlighted), "button_highlighted.png", true},
+      {texture_slot(facile::ui::MenuTexture::FontAscii), "font_ascii.png", true},
+  }};
+
+  for (const Spec& spec : specs) {
+    facile::ui::Image image;
+    const auto path = assets / spec.file;
+    if (!facile::ui::load_png(path, image, &error)) {
+      if (spec.required) return false;
+      error.clear();
+      continue;
+    }
+    if (!renderer.upload_rgba_texture(spec.slot, image.rgba.data(),
+                                      static_cast<std::uint32_t>(image.width),
+                                      static_cast<std::uint32_t>(image.height))) {
+      error = "failed to upload UI texture '" + std::string(spec.file) + "'";
+      return false;
+    }
+  }
+  return true;
+}
+
+[[nodiscard]] facile::renderer::UiDrawList build_ui_draw_list(const facile::ui::MenuScene& scene) {
+  facile::renderer::UiDrawList list;
+  std::array<std::vector<std::size_t>, kTextureCount> by_slot;
+  for (std::size_t i = 0; i < scene.quads.size(); ++i) {
+    by_slot[texture_slot(scene.quads[i].texture)].push_back(i);
+  }
+
+  const float w = static_cast<float>(scene.width > 0 ? scene.width : 1);
+  const float h = static_cast<float>(scene.height > 0 ? scene.height : 1);
+  for (std::uint32_t slot = 0; slot < kTextureCount; ++slot) {
+    if (by_slot[slot].empty()) continue;
+    facile::renderer::UiBatch batch;
+    batch.texture_id = slot;
+    batch.first_vertex = static_cast<std::uint32_t>(list.vertices.size());
+    for (std::size_t index : by_slot[slot]) {
+      const auto& q = scene.quads[index];
+      const float x0 = q.x / w * 2.0F - 1.0F;
+      const float y0 = q.y / h * 2.0F - 1.0F;
+      const float x1 = (q.x + q.w) / w * 2.0F - 1.0F;
+      const float y1 = (q.y + q.h) / h * 2.0F - 1.0F;
+      const auto vertex = [&](float x, float y, float u, float v) {
+        return facile::renderer::UiVertex{{x, y}, {u, v}, {q.r, q.g, q.b, q.a}};
+      };
+      list.vertices.push_back(vertex(x0, y0, q.u0, q.v0));
+      list.vertices.push_back(vertex(x0, y1, q.u0, q.v1));
+      list.vertices.push_back(vertex(x1, y0, q.u1, q.v0));
+      list.vertices.push_back(vertex(x1, y0, q.u1, q.v0));
+      list.vertices.push_back(vertex(x0, y1, q.u0, q.v1));
+      list.vertices.push_back(vertex(x1, y1, q.u1, q.v1));
+    }
+    batch.vertex_count = static_cast<std::uint32_t>(list.vertices.size()) - batch.first_vertex;
+    list.batches.push_back(batch);
+  }
+  return list;
+}
+
+bool pump_world_events(bool& out_resized, bool& out_quit) {
+  SDL_Event event;
+  while (SDL_PollEvent(&event)) {
+    if (event.type == SDL_EVENT_QUIT) out_quit = true;
+    else if (event.type == SDL_EVENT_WINDOW_RESIZED || event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) out_resized = true;
+    else if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE) out_quit = true;
+  }
+  return true;
 }
 
 } // namespace
@@ -57,70 +172,120 @@ struct Arguments {
 int main(int argc, char** argv) {
   const Arguments args = parse_arguments(argc, argv);
 
+  if (args.offscreen) {
+    facile::server::IntegratedServer::Config config;
+    config.seed = args.seed;
+    config.max_ticks = args.ticks;
+    config.worker_threads = args.workers;
+    config.view_distance = args.view_distance;
+    config.tick_interval = std::chrono::milliseconds(1);
+    facile::server::IntegratedServer server(config);
+    server.start();
+    while (server.running()) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    server.stop();
+    const auto stats = server.stats();
+    std::cout << facile::core::version_string() << "\n"
+              << "ticks=" << stats.ticks_executed << " jobs=" << stats.jobs_submitted
+              << " snapshots=" << server.snapshots().generation() << "\n";
+    return 0;
+  }
+
+  facile::renderer::Renderer::Config render_config;
+  render_config.width = args.width;
+  render_config.height = args.height;
+  facile::renderer::Renderer renderer(render_config);
+  if (!renderer.init()) {
+    std::cerr << "renderer initialization failed\n";
+    return 2;
+  }
+
+  bool play = args.play || args.ticks > 0;
+  if (!play) {
+    std::string error;
+    if (!load_menu_textures(renderer, args.assets, error)) {
+      std::cerr << "main menu assets unavailable: " << error << "\n"
+                << "run: python tools/extract_facile_menu_assets.py --verify\n";
+      renderer.shutdown();
+      return 3;
+    }
+
+    int hovered = -1;
+    int clicked = -1;
+    while (!play && clicked != 2) {
+      bool resized = false;
+      facile::ui::MenuScene scene = facile::ui::build_main_menu(
+          static_cast<int>(renderer.width()), static_cast<int>(renderer.height()), true, hovered);
+      SDL_Event event;
+      while (SDL_PollEvent(&event)) {
+        if (event.type == SDL_EVENT_QUIT) clicked = 2;
+        else if (event.type == SDL_EVENT_WINDOW_RESIZED || event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) resized = true;
+        else if (event.type == SDL_EVENT_MOUSE_MOTION) hovered = facile::ui::hit_test(scene, event.motion.x, event.motion.y);
+        else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT)
+          clicked = facile::ui::hit_test(scene, event.button.x, event.button.y);
+        else if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE) clicked = 2;
+      }
+      if (resized && !renderer.recreate_swapchain()) break;
+      if (resized) {
+        scene = facile::ui::build_main_menu(
+            static_cast<int>(renderer.width()), static_cast<int>(renderer.height()), true, hovered);
+      }
+      if (!renderer.render_ui(build_ui_draw_list(scene))) break;
+      if (clicked == 1) play = true;
+    }
+    if (clicked == 2 || !renderer.initialized()) {
+      renderer.shutdown();
+      return 0;
+    }
+  }
+
   facile::server::IntegratedServer::Config config;
   config.seed = args.seed;
   config.max_ticks = args.ticks;
   config.worker_threads = args.workers;
   config.view_distance = args.view_distance;
-  config.tick_interval = args.offscreen ? std::chrono::milliseconds(1) : std::chrono::milliseconds(50);
+  config.tick_interval = std::chrono::milliseconds(50);
 
   facile::server::IntegratedServer server(config);
   server.start();
 
-  if (!args.offscreen) {
-    facile::renderer::Renderer::Config render_config;
-    render_config.width = args.width;
-    render_config.height = args.height;
-    facile::renderer::Renderer renderer(render_config);
-    if (!renderer.init()) {
-      std::cerr << "renderer initialization failed\n";
-      server.stop();
-      return 2;
-    }
+  bool quit = false;
+  while (server.running() && !quit) {
+    bool resized = false;
+    pump_world_events(resized, quit);
+    if (resized && !renderer.recreate_swapchain()) break;
 
-    while (server.running()) {
-      bool resized = false;
-      if (!renderer.poll_events(resized)) break;
-      if (resized && !renderer.recreate_swapchain()) break;
-
-      const auto snapshot = server.latest_snapshot();
-      if (snapshot) {
-        std::vector<facile::renderer::ChunkView> views;
-        views.reserve(snapshot->chunks.size());
-        for (const auto& chunk : snapshot->chunks) {
-          views.push_back(facile::renderer::ChunkView{
-              chunk.x, chunk.z, chunk.hash,
-              static_cast<float>(chunk.average_height)});
-        }
-
-        facile::renderer::Camera camera;
-        camera.x = static_cast<float>(snapshot->player.position.x);
-        camera.z = static_cast<float>(snapshot->player.position.z);
-        camera.yaw = snapshot->player.yaw;
-        camera.zoom = 64.0F;
-        camera.view_distance = 192.0F;
-
-        const float aspect = args.height > 0
-                                 ? static_cast<float>(args.width) / static_cast<float>(args.height)
-                                 : 1.0F;
-        if (!renderer.render_draw_list(facile::renderer::build_draw_list(views, camera, aspect))) break;
-      } else if (!renderer.render_clear(0.05F, 0.06F, 0.10F, 1.0F, false)) {
-        break;
+    const auto snapshot = server.latest_snapshot();
+    if (snapshot) {
+      std::vector<facile::renderer::ChunkView> views;
+      views.reserve(snapshot->chunks.size());
+      for (const auto& chunk : snapshot->chunks) {
+        views.push_back(facile::renderer::ChunkView{
+            chunk.x, chunk.z, chunk.hash,
+            static_cast<float>(chunk.average_height)});
       }
-    }
-    renderer.shutdown();
-  } else {
-    while (server.running()) {
-      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+
+      facile::renderer::Camera camera;
+      camera.x = static_cast<float>(snapshot->player.position.x);
+      camera.z = static_cast<float>(snapshot->player.position.z);
+      camera.yaw = snapshot->player.yaw;
+      camera.zoom = 64.0F;
+      camera.view_distance = 192.0F;
+
+      const float aspect = renderer.height() > 0
+                               ? static_cast<float>(renderer.width()) / static_cast<float>(renderer.height())
+                               : 1.0F;
+      if (!renderer.render_draw_list(facile::renderer::build_draw_list(views, camera, aspect))) break;
+    } else if (!renderer.render_clear(0.05F, 0.06F, 0.10F, 1.0F, false)) {
+      break;
     }
   }
-
+  renderer.shutdown();
   server.stop();
+
   const auto stats = server.stats();
   const auto snapshot = server.latest_snapshot();
-
-  std::cout << facile::core::version_string() << "\n";
-  std::cout << "ticks=" << stats.ticks_executed << " jobs=" << stats.jobs_submitted
+  std::cout << facile::core::version_string() << "\n"
+            << "ticks=" << stats.ticks_executed << " jobs=" << stats.jobs_submitted
             << " snapshots=" << server.snapshots().generation() << "\n";
   if (snapshot) {
     std::cout << "snapshot_tick=" << snapshot->tick << " chunks=" << snapshot->chunks.size()

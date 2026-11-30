@@ -13,6 +13,23 @@ struct SDL_Window;
 
 namespace facile::renderer {
 
+struct UiVertex {
+  float position[2]; // clip space
+  float uv[2];       // texture space, v = 0 at the top row
+  float color[4];
+};
+
+struct UiBatch {
+  std::uint32_t texture_id = 0;
+  std::uint32_t first_vertex = 0;
+  std::uint32_t vertex_count = 0;
+};
+
+struct UiDrawList {
+  std::vector<UiVertex> vertices;
+  std::vector<UiBatch> batches;
+};
+
 // Optimized Vulkan + SDL3 renderer scaffold.
 // Ownership/lifetime: Renderer is non-copyable; shutdown() destroys GPU objects in reverse order.
 class Renderer {
@@ -51,6 +68,11 @@ public:
   bool upload_vertices(const std::vector<DrawVertex>& vertices);
   bool render_draw_list(const DrawList& list);
 
+  // Textured UI path used by the main menu. Slots are stable across resizes.
+  bool upload_rgba_texture(std::uint32_t slot, const std::uint8_t* rgba,
+                           std::uint32_t width, std::uint32_t height);
+  bool render_ui(const UiDrawList& list);
+
   // Recreate swapchain after resize.
   bool recreate_swapchain();
 
@@ -78,6 +100,13 @@ private:
   void destroy_graphics_pipeline();
   bool create_vertex_buffer();
   void destroy_vertex_buffer();
+  bool render_frame(float r, float g, float b, float a, bool draw_test_geometry,
+                    const UiDrawList* ui);
+  bool create_ui_resources();
+  bool create_ui_pipeline();
+  void destroy_ui_pipeline();
+  void destroy_ui_resources();
+  bool upload_ui_vertices(const UiDrawList& list);
   bool create_framebuffers();
   bool create_command_pool_and_buffers();
   bool create_sync_objects();
@@ -112,6 +141,24 @@ private:
   VkBuffer vertex_buffer_ = VK_NULL_HANDLE;
   VkDeviceMemory vertex_memory_ = VK_NULL_HANDLE;
   std::uint32_t vertex_count_ = 0;
+
+  struct BoundTexture {
+    VkImage image = VK_NULL_HANDLE;
+    VkDeviceMemory memory = VK_NULL_HANDLE;
+    VkImageView view = VK_NULL_HANDLE;
+  };
+  static constexpr std::uint32_t kMaxUiTextures = 16;
+  std::vector<BoundTexture> ui_textures_;
+  std::vector<VkDescriptorSet> ui_descriptor_sets_;
+  VkDescriptorSetLayout ui_descriptor_layout_ = VK_NULL_HANDLE;
+  VkDescriptorPool ui_descriptor_pool_ = VK_NULL_HANDLE;
+  VkSampler ui_sampler_ = VK_NULL_HANDLE;
+  VkShaderModule ui_vertex_shader_ = VK_NULL_HANDLE;
+  VkShaderModule ui_fragment_shader_ = VK_NULL_HANDLE;
+  VkPipelineLayout ui_pipeline_layout_ = VK_NULL_HANDLE;
+  VkPipeline ui_pipeline_ = VK_NULL_HANDLE;
+  VkBuffer ui_vertex_buffer_ = VK_NULL_HANDLE;
+  VkDeviceMemory ui_vertex_memory_ = VK_NULL_HANDLE;
 
   VkCommandPool command_pool_ = VK_NULL_HANDLE;
   std::vector<VkCommandBuffer> command_buffers_;
