@@ -16,7 +16,7 @@
 
 namespace facile::world {
 
-inline constexpr std::int32_t kMinecraftDataVersion = 2630; // TODO: pin actual 26.3 DATA_VERSION when porting registry/save.
+inline constexpr std::int32_t kMinecraftDataVersion = 5023; // 26.3 WorldVersion.dataVersion()
 
 // Saved chunk root + position, ported subset from horizon-world chunk.rs ChunkData.
 class ChunkData {

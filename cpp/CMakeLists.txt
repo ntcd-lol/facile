@@ -113,6 +113,12 @@ if(FACILE_BUILD_TESTS)
   target_link_libraries(facile_region_tests PRIVATE facile_world)
   add_test(NAME region COMMAND facile_region_tests)
 
+  add_executable(facile_world_save_tests
+    tests/world_save_test.cpp
+  )
+  target_link_libraries(facile_world_save_tests PRIVATE facile_world facile_core)
+  add_test(NAME world_save COMMAND facile_world_save_tests)
+
   add_executable(facile_controller_backpressure_tests
     tests/controller_backpressure_test.cpp
   )

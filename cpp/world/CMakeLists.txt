@@ -2,6 +2,7 @@ add_library(facile_world
   src/compression.cpp
   src/region.cpp
   src/world.cpp
+  src/level_save.cpp
 )
 target_include_directories(facile_world
   PUBLIC
